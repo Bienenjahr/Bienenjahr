@@ -5,7 +5,7 @@ import { useMe } from '../lib/auth'
 import { q, useLoad } from '../lib/data'
 import { downloadCsv } from '../lib/download'
 import { fmtDate, fmtEuro, fmtKg, fmtNum, isoDay, numText, orNull, parseNum, requireNum, UserError } from '../lib/format'
-import { fmtSize, honeyBook, jarsKg, jarWord, KINDS, loadStore, lotKg, PLACES, round, STATES, sum, waterLimit, withWaiting } from '../lib/honey'
+import { deposit, fmtSize, honeyBook, jarsKg, jarWord, KINDS, loadStore, lotKg, PLACES, round, STATES, sum, waterLimit, withWaiting } from '../lib/honey'
 import type { HoneyState, Jars, Lot, Sale, Store } from '../lib/honey'
 import { QUEUED, saveOrQueue, useOnSynced, useSync } from '../lib/offline'
 import { Link } from '../lib/router'
@@ -233,8 +233,9 @@ type Size = keyof typeof SIZES
 
 function FillForm({ lot, jars, onClose, onSaved }: { lot: Lot; jars: Jars[]; onClose: () => void; onSaved: () => void }) {
   const last = (g: number) => jars.filter((j) => j.honey_type === lot.honey_type && j.jar_g === g).sort((a, b) => b.filled_on.localeCompare(a.filled_on))[0]?.price
+  const lastDeposit = (g: number) => jars.filter((j) => j.jar_g === g).sort((a, b) => b.filled_on.localeCompare(a.filled_on)).map(deposit)[0]
   const [size, setSize] = useState<Size>('g500')
-  const { f, set } = useForm({ grams: '', price: euroText(last(500)), before: '', on: isoDay() })
+  const { f, set } = useForm({ grams: '', price: euroText(last(500)), deposit: euroText(lastDeposit(500)), before: '', on: isoDay() })
   const [count, setCount] = useState(1)
   const [typed, setTyped] = useState<number | null>(null)
   const [rest, setRest] = useState<'verlust' | 'lager'>('verlust')
@@ -245,7 +246,7 @@ function FillForm({ lot, jars, onClose, onSaved }: { lot: Lot; jars: Jars[]; onC
   const save = async () => {
     if (!grams) throw new UserError('Bitte gib die Glasgröße in Gramm an.')
     if (!count || !n) throw new UserError('Bitte gib an, wie viele Gläser du abfüllst.')
-    await q(supabase.rpc('fill_honey', { _id: draft.current, _lot: lot.id, _containers: count, _jar_g: grams, _jars: n, _price: parseNum(f.price, 'Verkaufspreis', { max: 10000 }) ?? 0, _best_before: orNull(f.before), _on: f.on || isoDay(), _keep_rest: rest === 'lager' }))
+    await q(supabase.rpc('fill_honey', { _id: draft.current, _lot: lot.id, _containers: count, _jar_g: grams, _jars: n, _price: parseNum(f.price, 'Verkaufspreis', { max: 10000 }) ?? 0, _best_before: orNull(f.before), _on: f.on || isoDay(), _keep_rest: rest === 'lager', _deposit: parseDeposit(f.deposit) }))
     toast(`${n} ${jarWord(n)} abgefüllt`)
     onSaved()
   }
@@ -253,11 +254,11 @@ function FillForm({ lot, jars, onClose, onSaved }: { lot: Lot; jars: Jars[]; onC
     <FormModal title="In Gläser abfüllen" submit={n ? `${n} ${jarWord(n)} abfüllen` : 'Abfüllen'} onSave={save} onClose={onClose}>
       <p className="text-ink-soft"><b className="block text-lg text-ink [overflow-wrap:anywhere]">{lot.honey_type} {lot.harvest_year}</b>{lot.containers} Gebinde zu {fmtKg(lot.kg_each)} im Lager</p>
       <Labeled label="Gebinde, die du leerst"><Stepper name="Gebinde" value={count} max={lot.containers} onChange={(v) => { setCount(v); setTyped(null) }} /></Labeled>
-      <Pick label="Glasgröße" options={SIZES} value={size} onChange={(v) => { setSize(v); setTyped(null); if (v !== 'andere') set('price')(euroText(last(Number(v.slice(1))))) }} />
+      <Pick label="Glasgröße" options={SIZES} value={size} onChange={(v) => { setSize(v); setTyped(null); if (v !== 'andere') { set('price')(euroText(last(Number(v.slice(1))))); set('deposit')(euroText(lastDeposit(Number(v.slice(1))))) } }} />
       {size === 'andere' && <TextField label="Füllmenge je Glas" decimal required suffix="g" value={f.grams} onChange={(v) => { set('grams')(v); setTyped(null) }} />}
       <Labeled label="Abgefüllte Gläser" hint={grams ? `${fmtKg(round((n * grams) / 1000))} in Gläsern${left > 0 ? `, ${fmtKg(left)} Rest` : ', kein Rest'}` : undefined}><Stepper name="Gläser" value={n} max={most} onChange={setTyped} /></Labeled>
       {left > 0 && n > 0 && <Pick label="Was passiert mit dem Rest?" options={{ verlust: 'Verlust', lager: 'Zurück ins Lager' }} value={rest} onChange={setRest} />}
-      <TextField label="Verkaufspreis je Glas" decimal suffix="€" value={f.price} onChange={set('price')} />
+      <PriceFields price={f.price} deposit={f.deposit} onPrice={set('price')} onDeposit={set('deposit')} />
       <div className="grid grid-cols-2 gap-4">
         <TextField label="Abgefüllt am" type="date" value={f.on} onChange={set('on')} />
         <TextField label="Haltbar bis" type="date" value={f.before} onChange={set('before')} />
@@ -285,12 +286,12 @@ function JarList({ store, open }: { store: Store; open: (d: Dialog) => void }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="text-xl font-extrabold leading-tight [overflow-wrap:anywhere]">{j.honey_type} {j.harvest_year}</h2>
-                  <p className="text-ink-soft">{fmtSize(j.jar_g)}, {j.price > 0 ? <><b className="text-ink">{fmtEuro(j.price)}</b> je Glas</> : 'noch kein Preis'}</p>
+                  <p className="text-ink-soft">{fmtSize(j.jar_g)}, {j.price > 0 ? <><b className="text-ink">{fmtEuro(j.price)}</b> je Glas</> : 'noch kein Preis'}{deposit(j) > 0 && `, dazu ${fmtEuro(deposit(j))} Pfand`}</p>
                   {j.best_before && <p className="text-sm text-ink-soft">haltbar bis {fmtDate(j.best_before)}</p>}
                 </div>
                 <p className="shrink-0 text-right"><b className="block text-3xl font-black leading-none">{j.stock}</b><span className="text-sm text-ink-soft">{jarWord(j.stock)}</span></p>
               </div>
-              <Button variant="soft" className="mt-2" onClick={() => open({ kind: 'jars', jars: j })}>Preis ändern</Button>
+              <Button variant="soft" className="mt-2" onClick={() => open({ kind: 'jars', jars: j })}>Preis und Pfand ändern</Button>
             </Card>
           ))}
         </div>
@@ -300,16 +301,21 @@ function JarList({ store, open }: { store: Store; open: (d: Dialog) => void }) {
   )
 }
 
+const parseDeposit = (text: string) => parseNum(text, 'Pfand', { max: 100 }) ?? 0
+const PriceFields = ({ price, deposit, onPrice, onDeposit }: { price: string; deposit: string; onPrice: (v: string) => void; onDeposit: (v: string) => void }) => (
+  <div className="grid grid-cols-2 gap-4"><TextField label="Preis je Glas" decimal suffix="€" hint="ohne Pfand" value={price} onChange={onPrice} /><TextField label="Pfand je Glas" decimal suffix="€" hint="leer: kein Pfand" value={deposit} onChange={onDeposit} /></div>
+)
+
 function JarsNew({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [size, setSize] = useState<Size>('g500')
-  const { f, set } = useForm({ type: '', year: isoDay().slice(0, 4), grams: '', count: '', price: '', water: '', before: '' })
+  const { f, set } = useForm({ type: '', year: isoDay().slice(0, 4), grams: '', count: '', price: '', deposit: '', water: '', before: '' })
   const draft = useRef(crypto.randomUUID())
   const save = async () => {
     if (!f.type.trim()) throw new UserError('Bitte gib die Sorte an.')
     await q(supabase.from('honey_jars').upsert([{
       id: draft.current, honey_type: f.type.trim(), harvest_year: requireNum(f.year, 'Erntejahr', { min: 2000, max: 2100, int: true }), water_content: parseNum(f.water, 'Wassergehalt', { min: 5, max: 40 }),
       jar_g: size === 'andere' ? requireNum(f.grams, 'Füllmenge', { min: 1, max: 20000, int: true }) : Number(size.slice(1)), filled: requireNum(f.count, 'Anzahl Gläser', { min: 1, max: 10000, int: true }),
-      price: parseNum(f.price, 'Verkaufspreis', { max: 10000 }) ?? 0, best_before: orNull(f.before),
+      price: parseNum(f.price, 'Verkaufspreis', { max: 10000 }) ?? 0, deposit: parseDeposit(f.deposit), best_before: orNull(f.before),
     }], { onConflict: 'id', ignoreDuplicates: true }))
     toast('Gläser eingetragen')
     onSaved()
@@ -320,7 +326,8 @@ function JarsNew({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
       <TextField label="Sorte" required maxLength={100} value={f.type} onChange={set('type')} />
       <Pick label="Glasgröße" options={SIZES} value={size} onChange={setSize} />
       {size === 'andere' && <TextField label="Füllmenge je Glas" decimal required suffix="g" value={f.grams} onChange={set('grams')} />}
-      <div className="grid grid-cols-2 gap-4"><TextField label="Anzahl Gläser" decimal value={f.count} onChange={set('count')} /><TextField label="Preis je Glas" decimal suffix="€" value={f.price} onChange={set('price')} /></div>
+      <TextField label="Anzahl Gläser" decimal value={f.count} onChange={set('count')} />
+      <PriceFields price={f.price} deposit={f.deposit} onPrice={set('price')} onDeposit={set('deposit')} />
       <div className="grid grid-cols-2 gap-4"><TextField label="Erntejahr" decimal value={f.year} onChange={set('year')} /><TextField label="Wassergehalt" decimal suffix="%" value={f.water} onChange={set('water')} /></div>
       <TextField label="Haltbar bis" type="date" value={f.before} onChange={set('before')} />
     </FormModal>
@@ -328,10 +335,10 @@ function JarsNew({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
 }
 
 function JarsEdit({ jars: j, onClose, onSaved }: { jars: Jars; onClose: () => void; onSaved: () => void }) {
-  const { f, set } = useForm({ price: euroText(j.price), before: j.best_before ?? '' })
+  const { f, set } = useForm({ price: euroText(j.price), deposit: euroText(deposit(j)), before: j.best_before ?? '' })
   const { run } = useAction()
   const save = async () => {
-    await q(supabase.from('honey_jars').update({ price: parseNum(f.price, 'Verkaufspreis', { max: 10000 }) ?? 0, best_before: orNull(f.before) }).eq('id', j.id))
+    await q(supabase.from('honey_jars').update({ price: parseNum(f.price, 'Verkaufspreis', { max: 10000 }) ?? 0, deposit: parseDeposit(f.deposit), best_before: orNull(f.before) }).eq('id', j.id))
     toast('Gespeichert'); onSaved()
   }
   const undo = async () => {
@@ -340,7 +347,8 @@ function JarsEdit({ jars: j, onClose, onSaved }: { jars: Jars; onClose: () => vo
   }
   return (
     <FormModal title={`${j.honey_type}, ${fmtSize(j.jar_g)}`} onSave={save} onClose={onClose}>
-      <TextField label="Verkaufspreis je Glas" decimal suffix="€" hint="Gilt für künftige Verkäufe." value={f.price} onChange={set('price')} />
+      <PriceFields price={f.price} deposit={f.deposit} onPrice={set('price')} onDeposit={set('deposit')} />
+      <p className="text-sm text-ink-soft">Beides gilt für künftige Verkäufe.</p>
       <TextField label="Haltbar bis" type="date" value={f.before} onChange={set('before')} />
       <p className="text-ink-soft">Abgefüllt am {fmtDate(j.filled_on)}: {j.filled} {jarWord(j.filled)}, noch da: {j.stock}</p>
       {j.stock === j.filled && <Button variant="ghost" onClick={undo}>{j.lot_id ? 'Abfüllung zurücknehmen' : 'Gläser löschen'}</Button>}
@@ -352,15 +360,18 @@ function SellForm({ sale, jars, onClose, onSaved }: { sale: boolean; jars: Jars[
   const [picked, setPicked] = useState<Record<string, number>>({})
   const [amount, setAmount] = useState<string | null>(null) // null: der ausgerechnete Betrag gilt
   const [place, setPlace] = useState('hof')
+  const [pawn, setPawn] = useState<'mit' | 'ohne'>('mit')
   const [kind, setKind] = useState('verschenkt')
   const [on, setOn] = useState(isoDay())
   const draft = useRef(crypto.randomUUID())
   const chosen = jars.filter((j) => picked[j.id]), n = sum(chosen, (j) => picked[j.id]), listed = round(sum(chosen, (j) => picked[j.id] * j.price), 2)
+  const hasPawn = sale && jars.some((j) => deposit(j) > 0), pfand = hasPawn && pawn === 'mit' ? round(sum(chosen, (j) => picked[j.id] * deposit(j)), 2) : 0
   const save = async () => {
     if (!n) throw new UserError('Bitte wähle aus, wie viele Gläser du ausbuchst.')
-    const total = !sale ? 0 : amount === null ? listed : requireNum(amount, 'Eingenommen', { max: 1000000 })
+    const total = !sale ? 0 : amount === null ? round(listed + pfand, 2) : requireNum(amount, 'Eingenommen', { max: 1000000 })
+    if (total < pfand) throw new UserError(`Der Betrag ist kleiner als das Pfand von ${fmtEuro(pfand)}. Wähle „Ohne Pfand“ oder prüfe den Betrag.`)
     const result = await saveOrQueue([{ id: draft.current, kind: 'sale', label: `${n} ${jarWord(n)} ${KINDS[sale ? 'verkauf' : kind]}${sale ? `, ${fmtEuro(total)}` : ''}`,
-      args: { _id: draft.current, _kind: sale ? 'verkauf' : kind, _place: sale ? place : null, _on: on, _amount: total, _items: chosen.map((j) => ({ id: j.id, quantity: picked[j.id] })) } }])
+      args: { _id: draft.current, _kind: sale ? 'verkauf' : kind, _place: sale ? place : null, _on: on, _amount: round(total - pfand, 2), _items: chosen.map((j) => ({ id: j.id, quantity: picked[j.id] })), _deposit: pfand > 0 } }])
     toast(result === 'queued' ? QUEUED : sale ? `Verkauf über ${fmtEuro(total)} gebucht` : `${n} ${jarWord(n)} ausgebucht`)
     onSaved()
   }
@@ -372,14 +383,18 @@ function SellForm({ sale, jars, onClose, onSaved }: { sale: boolean; jars: Jars[
           <li key={j.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-honey-200 py-2">
             <div className="min-w-32 flex-1">
               <b className="block leading-tight [overflow-wrap:anywhere]">{j.honey_type} {j.harvest_year}</b>
-              <span className="block text-sm text-ink-soft">{fmtSize(j.jar_g)}{sale && j.price > 0 && `, ${fmtEuro(j.price)}`}, {j.stock} da{j.best_before && jars.some((x) => x !== j && x.honey_type === j.honey_type && x.harvest_year === j.harvest_year && x.jar_g === j.jar_g) && `, bis ${fmtDate(j.best_before)}`}</span>
+              <span className="block text-sm text-ink-soft">{fmtSize(j.jar_g)}{sale && j.price > 0 && `, ${fmtEuro(j.price)}`}{sale && deposit(j) > 0 && ` + ${fmtEuro(deposit(j))} Pfand`}, {j.stock} da{j.best_before && jars.some((x) => x !== j && x.honey_type === j.honey_type && x.harvest_year === j.harvest_year && x.jar_g === j.jar_g) && `, bis ${fmtDate(j.best_before)}`}</span>
             </div>
             <Stepper small name={`${j.honey_type} ${fmtSize(j.jar_g)}`} value={picked[j.id] ?? 0} max={j.stock} onChange={(v) => { setPicked((p) => ({ ...p, [j.id]: v })); setAmount(null) }} />
           </li>
         ))}
       </ul>
-      <p className="flex items-center justify-between rounded-xl bg-honey-100 px-4 py-3 text-lg font-bold" aria-live="polite"><span>{n} {jarWord(n)}</span>{sale && <span className="text-2xl font-black">{fmtEuro(listed)}</span>}</p>
-      {sale && <TextField label="Tatsächlich eingenommen" decimal suffix="€" hint="Ändere den Betrag, wenn du Rabatt gibst." value={amount ?? euroText(listed)} onChange={setAmount} />}
+      {hasPawn && <Pick label="Pfand" options={{ mit: 'Mit Pfand', ohne: 'Ohne Pfand' }} value={pawn} onChange={(v) => { setPawn(v); setAmount(null) }} />}
+      <div className="rounded-xl bg-honey-100 px-4 py-3" aria-live="polite">
+        {pfand > 0 && <><p className="flex justify-between"><span>Honig</span><span>{fmtEuro(listed)}</span></p><p className="flex justify-between"><span>Pfand</span><span>{fmtEuro(pfand)}</span></p></>}
+        <p className="flex items-center justify-between text-lg font-bold"><span>{n} {jarWord(n)}</span>{sale && <span className="text-2xl font-black">{fmtEuro(listed + pfand)}</span>}</p>
+      </div>
+      {sale && <TextField label="Tatsächlich eingenommen" decimal suffix="€" hint={`${pfand > 0 ? 'Zusammen mit dem Pfand. ' : ''}Ändere den Betrag, wenn du Rabatt gibst.`} value={amount ?? euroText(round(listed + pfand, 2))} onChange={setAmount} />}
       {sale && <Pick label="Wo" options={PLACES} value={place} onChange={setPlace} />}
       <TextField label="Datum" type="date" required value={on} onChange={setOn} />
     </FormModal>
@@ -387,6 +402,7 @@ function SellForm({ sale, jars, onClose, onSaved }: { sale: boolean; jars: Jars[
 }
 
 // ------------------------------------------------------------ Einnahmen
+const cash = (s: Sale) => round(Number(s.amount) + deposit(s), 2)
 const pieces = (s: Sale) => sum(s.items, (i) => i.quantity)
 const saleTitle = (s: Sale) => `${pieces(s)} ${jarWord(pieces(s))} ${s.kind === 'verkauf' ? (s.place && s.place !== 'andere' ? { hof: 'ab Hof', markt: 'auf dem Markt', laden: 'im Laden' }[s.place] : 'verkauft') : KINDS[s.kind]}`
 
@@ -396,7 +412,7 @@ function Income({ store, open }: { store: Store; open: (d: Dialog) => void }) {
   const [year, setYear] = useState(years[0])
   const [shown, setShown] = useState(20)
   const list = store.sales.filter((s) => s.sold_on.startsWith(year)).sort((a, b) => b.sold_on.localeCompare(a.sold_on) || b.created_at.localeCompare(a.created_at))
-  const sold = list.filter((s) => s.kind === 'verkauf'), total = sum(sold, (s) => s.amount)
+  const sold = list.filter((s) => s.kind === 'verkauf'), total = sum(sold, (s) => s.amount), pfand = sum(sold, deposit)
   const types = new Map<string, { n: number; amount: number }>()
   sold.flatMap((s) => s.items).forEach((i) => { const t = types.get(i.honey_type) ?? { n: 0, amount: 0 }; types.set(i.honey_type, { n: t.n + i.quantity, amount: t.amount + Number(i.amount) }) })
   const sorts = [...types].sort((a, b) => b[1].amount - a[1].amount), best = Math.max(1, ...sorts.map(([, t]) => t.amount))
@@ -404,24 +420,25 @@ function Income({ store, open }: { store: Store; open: (d: Dialog) => void }) {
   const lines = [...list].reverse().flatMap((s) => s.items.map((i) => ({ s, i })))
   const incomeDoc = (): TableDoc => ({
     title: `Honigverkauf ${year}`, sub: [owner, 'Übersicht aus dem Honiglager, ersetzt keine Buchhaltung'],
-    columns: [{ label: 'Datum', width: 13 }, { label: 'Sorte', width: 28 }, { label: 'Ernte', width: 9 }, { label: 'Glas', width: 11 }, { label: 'Anzahl', width: 10, right: true }, { label: 'Buchung', width: 24 }, { label: 'Einnahme', width: 15, right: true }],
-    rows: lines.map(({ s, i }) => [fmtDate(s.sold_on), i.honey_type, String(i.harvest_year), fmtSize(i.jar_g), String(i.quantity), s.kind === 'verkauf' ? `Verkauf${s.place && s.place !== 'andere' ? `, ${PLACES[s.place]}` : ''}` : KINDS[s.kind], s.kind === 'verkauf' ? fmtEuro(i.amount) : '-']),
-    total: ['Summe', '', '', '', String(sum(lines, ({ i }) => i.quantity)), '', fmtEuro(total)],
+    columns: [{ label: 'Datum', width: 13 }, { label: 'Sorte', width: 28 }, { label: 'Ernte', width: 9 }, { label: 'Glas', width: 11 }, { label: 'Anzahl', width: 10, right: true }, { label: 'Buchung', width: 24 }, { label: 'Honig', width: 13, right: true }, { label: 'Pfand', width: 12, right: true }],
+    rows: lines.map(({ s, i }) => [fmtDate(s.sold_on), i.honey_type, String(i.harvest_year), fmtSize(i.jar_g), String(i.quantity), s.kind === 'verkauf' ? `Verkauf${s.place && s.place !== 'andere' ? `, ${PLACES[s.place]}` : ''}` : KINDS[s.kind], s.kind === 'verkauf' ? fmtEuro(i.amount) : '-', deposit(i) > 0 ? fmtEuro(deposit(i)) : '-']),
+    total: ['Summe', '', '', '', String(sum(lines, ({ i }) => i.quantity)), '', fmtEuro(total), fmtEuro(pfand)],
   })
   const bookDoc = (): TableDoc => ({
     title: 'Honigbuch', sub: [owner],
     columns: [{ label: 'Sorte', width: 24 }, { label: 'Ernte', width: 8 }, { label: 'Eingelagert', width: 13 }, { label: 'Menge', width: 12, right: true }, { label: 'Wasser', width: 10, right: true }, { label: 'Abgefüllt', width: 13 }, { label: 'Glas', width: 9 }, { label: 'Anzahl', width: 9, right: true }, { label: 'Haltbar bis', width: 13 }],
     rows: honeyBook(store).map((r) => [r.type, String(r.year), r.again ? '' : r.stored ? fmtDate(r.stored) : '-', r.again ? '' : r.kg === null ? '-' : fmtKg(r.kg), r.water === null ? '-' : `${fmtNum(r.water, 1)} %`, r.jars ? fmtDate(r.jars.filled_on) : 'noch nicht', r.jars ? fmtSize(r.jars.jar_g) : '-', r.jars ? String(r.jars.filled) : '-', r.jars?.best_before ? fmtDate(r.jars.best_before) : '-']),
   })
-  const csv = () => downloadCsv(`Honigverkauf_${year}.csv`, [['Datum', 'Buchung', 'Wo', 'Sorte', 'Erntejahr', 'Glas in g', 'Anzahl', 'Einnahme in Euro'],
-    ...lines.map(({ s, i }) => [fmtDate(s.sold_on), s.kind === 'verkauf' ? 'Verkauf' : KINDS[s.kind], s.place ? PLACES[s.place] : '', i.honey_type, i.harvest_year, i.jar_g, i.quantity, Number(i.amount)])])
+  const csv = () => downloadCsv(`Honigverkauf_${year}.csv`, [['Datum', 'Buchung', 'Wo', 'Sorte', 'Erntejahr', 'Glas in g', 'Anzahl', 'Honig in Euro', 'Pfand in Euro'],
+    ...lines.map(({ s, i }) => [fmtDate(s.sold_on), s.kind === 'verkauf' ? 'Verkauf' : KINDS[s.kind], s.place ? PLACES[s.place] : '', i.honey_type, i.harvest_year, i.jar_g, i.quantity, Number(i.amount), deposit(i)])])
   return (
     <>
       {years.length > 1 && <Select label="Jahr" options={years} value={year} onChange={(y) => { setYear(y); setShown(20) }} />}
       <Card>
-        <p className="text-ink-soft">Einnahmen {year}</p>
+        <p className="text-ink-soft">Einnahmen aus Honig {year}</p>
         <p className="text-4xl font-black leading-tight">{fmtEuro(total)}</p>
         <p className="text-ink-soft">{sum(sold, pieces)} {jarWord(sum(sold, pieces))} verkauft</p>
+        {pfand > 0 && <p className="mt-2 rounded-xl bg-honey-100 px-3 py-2">Dazu <b>{fmtEuro(pfand)}</b> Pfand, zusammen <b>{fmtEuro(total + pfand)}</b></p>}
         {sorts.length > 0 && (
           <ul className="mt-3 grid gap-3 border-t border-honey-200 pt-3">
             {sorts.map(([name, t]) => (
@@ -440,8 +457,8 @@ function Income({ store, open }: { store: Store; open: (d: Dialog) => void }) {
             {list.slice(0, shown).map((s) => (
               <li key={s.id} className="border-b border-honey-200 last:border-0">
                 <button type="button" onClick={() => open({ kind: 'sale', sale: s })} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl py-2 text-left hover:bg-honey-50">
-                  <span className="min-w-0"><b className="block leading-tight">{saleTitle(s)}</b><span className="text-sm text-ink-soft">{fmtDate(s.sold_on)}{s.waiting && ', wartet auf Empfang'}</span></span>
-                  <span className={cx('shrink-0', s.kind === 'verkauf' ? 'font-extrabold' : 'text-ink-soft')}>{s.kind === 'verkauf' ? fmtEuro(s.amount) : 'ohne Einnahme'}</span>
+                  <span className="min-w-0"><b className="block leading-tight">{saleTitle(s)}</b><span className="text-sm text-ink-soft">{fmtDate(s.sold_on)}{deposit(s) > 0 && `, davon ${fmtEuro(deposit(s))} Pfand`}{s.waiting && ', wartet auf Empfang'}</span></span>
+                  <span className={cx('shrink-0', s.kind === 'verkauf' ? 'font-extrabold' : 'text-ink-soft')}>{s.kind === 'verkauf' ? fmtEuro(cash(s)) : 'ohne Einnahme'}</span>
                 </button>
               </li>
             ))}
@@ -485,7 +502,8 @@ function SaleDetail({ sale: s, onClose, onSaved }: { sale: Sale; onClose: () => 
       <ul className="my-2">
         {s.items.map((i) => <li key={i.id} className="flex justify-between gap-3 border-b border-honey-200 py-2"><span className="min-w-0 [overflow-wrap:anywhere]">{i.quantity} × {i.honey_type} {i.harvest_year}, {fmtSize(i.jar_g)}</span>{s.kind === 'verkauf' && <b className="shrink-0">{fmtEuro(i.amount)}</b>}</li>)}
       </ul>
-      {s.kind === 'verkauf' && <p className="mb-4 flex justify-between text-xl font-extrabold"><span>Eingenommen</span><span>{fmtEuro(s.amount)}</span></p>}
+      {deposit(s) > 0 && <p className="flex justify-between py-1"><span>Pfand</span><b>{fmtEuro(deposit(s))}</b></p>}
+      {s.kind === 'verkauf' && <p className="mb-4 flex justify-between text-xl font-extrabold"><span>Eingenommen</span><span>{fmtEuro(cash(s))}</span></p>}
       {s.waiting ? <p className="text-ink-soft">Diese Buchung wartet noch auf Empfang.</p> : <Button variant="soft" full busy={busy} onClick={undo}>Buchung zurücknehmen</Button>}
     </Modal>
   )

@@ -17,11 +17,14 @@ export interface Lot {
 export interface Jars {
   id: string; lot_id: string | null; honey_type: string; harvest_year: number; water_content: number | null; jar_g: number
   filled: number; stock: number; price: number; best_before: string | null; filled_on: string
+  /** Pfand je Glas */
+  deposit?: number
 }
-export interface SaleItem { id: string; sale_id: string; honey_type: string; harvest_year: number; jar_g: number; quantity: number; amount: number }
-export interface Sale { id: string; kind: string; place: string | null; sold_on: string; amount: number; created_at: string; items: SaleItem[]; waiting?: boolean }
+export interface SaleItem { id: string; sale_id: string; honey_type: string; harvest_year: number; jar_g: number; quantity: number; amount: number; deposit?: number }
+/** amount ist der Honig, deposit das Pfand dazu */
+export interface Sale { id: string; kind: string; place: string | null; sold_on: string; amount: number; deposit?: number; created_at: string; items: SaleItem[]; waiting?: boolean }
 export interface Store { lots: Lot[]; jars: Jars[]; sales: Sale[] }
-export interface SaleArgs { _id: string; _kind: string; _place: string | null; _on: string; _amount: number; _items: { id: string; quantity: number }[] }
+export interface SaleArgs { _id: string; _kind: string; _place: string | null; _on: string; _amount: number; _items: { id: string; quantity: number }[]; _deposit?: boolean }
 
 async function all<T>(table: string, me: string): Promise<T[]> {
   const rows: T[] = []
@@ -45,11 +48,11 @@ export function withWaiting(store: Store, ops: Op[]): Store {
     if (o.error) continue
     if (o.kind === 'insert' && o.table === 'honey_lots') lots = [...lots, ...o.rows.filter((r) => !lots.some((l) => l.id === r.id)).map((r) => ({ taken_kg: 0, rest_of: null, ...r }) as Lot)]
     if (o.kind !== 'sale' || sales.some((s) => s.id === o.args._id)) continue
-    const { _id, _kind, _place, _on, _amount, _items } = o.args
+    const { _id, _kind, _place, _on, _amount, _items, _deposit } = o.args
     const picked = _items.flatMap(({ id, quantity }) => { const j = jars.find((x) => x.id === id); return j ? [{ j, quantity }] : [] })
     const shares = split(_amount, picked.map(({ j, quantity }) => j.price * quantity), picked.map((p) => p.quantity))
-    sales = [...sales, { id: _id, kind: _kind, place: _place, sold_on: _on, amount: _amount, created_at: o.at, waiting: true,
-      items: picked.map(({ j, quantity }, i) => ({ id: `${_id}/${j.id}`, sale_id: _id, honey_type: j.honey_type, harvest_year: j.harvest_year, jar_g: j.jar_g, quantity, amount: shares[i] })) }]
+    sales = [...sales, { id: _id, kind: _kind, place: _place, sold_on: _on, amount: _amount, deposit: _deposit ? round(sum(picked, ({ j, quantity }) => deposit(j) * quantity), 2) : 0, created_at: o.at, waiting: true,
+      items: picked.map(({ j, quantity }, i) => ({ id: `${_id}/${j.id}`, sale_id: _id, honey_type: j.honey_type, harvest_year: j.harvest_year, jar_g: j.jar_g, quantity, amount: shares[i], deposit: _deposit ? round(deposit(j) * quantity, 2) : 0 })) }]
     jars = jars.map((j) => ({ ...j, stock: Math.max(0, j.stock - (_items.find((i) => i.id === j.id)?.quantity ?? 0)) }))
   }
   return { lots, jars, sales }
@@ -62,6 +65,8 @@ function split(total: number, listed: number[], pieces: number[]) {
 }
 
 export const round = (n: number, digits = 3) => Math.round(n * 10 ** digits) / 10 ** digits
+/** Pfand; fehlt in Daten, die noch aus einer älteren Fassung auf dem Gerät liegen */
+export const deposit = (x: { deposit?: number }) => Number(x.deposit ?? 0)
 export const lotKg = (l: Lot) => round(l.containers * l.kg_each)
 export const jarsKg = (j: Jars) => round((j.stock * j.jar_g) / 1000)
 export const sum = <T>(list: T[], of: (x: T) => number) => round(list.reduce((n, x) => n + of(x), 0))

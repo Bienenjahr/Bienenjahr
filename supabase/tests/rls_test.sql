@@ -612,6 +612,18 @@ select t.eq('Verkauf bucht einmal aus','select * from public.honey_jars where (i
 select t.eq('Betrag geht genau auf','select 1 where (select sum(amount) from public.honey_sale_items)=20',1);
 select public.sell_honey(t.u(4),'verschenkt','hof',current_date,99,jsonb_build_array(jsonb_build_object('id',t.u(2),'quantity',1)));
 select t.eq('Verschenkt bringt keine Einnahme','select * from public.honey_sales where kind=''verschenkt'' and amount=0 and place is null',1);
+select t.rows('Pfand eintragen','update public.honey_jars set deposit=0.5 where id=t.u(9)',1);
+select t.deny('Pfand nicht negativ','update public.honey_jars set deposit=-1 where id=t.u(9)');
+select t.eq('alter Aufruf bleibt ohne Pfand','select * from public.honey_sales where deposit=0',2);
+select public.sell_honey(t.u(7),'verkauf','hof',current_date,21,jsonb_build_array(jsonb_build_object('id',t.u(9),'quantity',3)),true);
+select t.eq('Verkauf mit Pfand: getrennt vom Honig','select * from public.honey_sales where id=t.u(7) and amount=21 and deposit=1.5',1);
+select public.undo_sale(t.u(7));
+select public.sell_honey(t.u(7),'verkauf','hof',current_date,21,jsonb_build_array(jsonb_build_object('id',t.u(9),'quantity',3)),false);
+select t.eq('Verkauf ohne Pfand','select * from public.honey_sales where id=t.u(7) and amount=21 and deposit=0',1);
+select public.undo_sale(t.u(7));
+select public.sell_honey(t.u(7),'verschenkt',null,current_date,0,jsonb_build_array(jsonb_build_object('id',t.u(9),'quantity',1)),true);
+select t.eq('Verschenkt bringt kein Pfand','select * from public.honey_sales where id=t.u(7) and deposit=0',1);
+select public.undo_sale(t.u(7));
 select t.deny('Abfüllung mit Verkauf zurücknehmen','select public.undo_fill(t.u(2))');
 reset role; select t.login(1); set local role authenticated;
 select t.eq('admin: fremdes Lager verborgen','select id from public.honey_lots union all select id from public.honey_jars union all select id from public.honey_sales union all select id from public.honey_sale_items',0);
