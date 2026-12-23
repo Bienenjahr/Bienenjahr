@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ChangeEvent, FocusEvent, ReactNode } from 'react'
-import { LuDownload, LuFileText, LuMinus, LuPlus, LuShare2 } from 'react-icons/lu'
+import { LuDownload, LuFileText, LuLockKeyhole, LuMinus, LuPlus, LuShare2 } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { q, useLoad } from '../lib/data'
 import { downloadCsv } from '../lib/download'
@@ -8,11 +8,12 @@ import { fmtDate, fmtEuro, fmtKg, fmtNum, isoDay, numText, orNull, parseNum, req
 import { fmtSize, honeyBook, jarsKg, jarWord, KINDS, loadStore, lotKg, PLACES, round, STATES, sum, waterLimit, withWaiting } from '../lib/honey'
 import type { HoneyState, Jars, Lot, Sale, Store } from '../lib/honey'
 import { QUEUED, saveOrQueue, useOnSynced, useSync } from '../lib/offline'
+import { Link } from '../lib/router'
 import { canShare, saveFile, shareFile } from '../lib/saveFile'
 import { supabase } from '../lib/supabase'
 import type { TableDoc } from '../lib/tablePdf'
 import { Page } from '../components/Layout'
-import { Badge, Button, Card, confirmAction, cx, Empty, FormModal, Loaded, Modal, Select, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
+import { Badge, Button, Card, confirmAction, cx, Empty, ErrorBox, FormModal, Loaded, Loading, Modal, Select, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 import { PrivateNote } from './Shopping'
 
 export interface HarvestInfo { kg: number; type: string; water: number | null; date: string }
@@ -22,8 +23,65 @@ const euroText = (n: number | undefined) => (n === undefined ? '' : n.toFixed(2)
 const Beta = () => <Badge tone="hive">Beta</Badge>
 const byType = (a: { honey_type: string; harvest_year: number }, b: { honey_type: string; harvest_year: number }) => b.harvest_year - a.harvest_year || a.honey_type.localeCompare(b.honey_type, 'de')
 
-/** Honiglager: Gebinde, Gläser, Ausbuchungen und Einnahmen. Nur für die Person selbst. */
+/** Hat die Person schon bestätigt, dass ihr Honiglager privat ist? Der Zeitpunkt steht am Konto, gilt also auf allen Geräten. */
+function usePrivacyKnown() {
+  const { me } = useMe()
+  const known = useLoad(async () => Boolean((await supabase.auth.getSession()).data.session?.user.user_metadata?.honiglager_am), [me.id])
+  const [now, setNow] = useState(false)
+  const { busy, error, run } = useAction()
+  const confirm = () => run(async () => { await q(supabase.auth.updateUser({ data: { honiglager_am: new Date().toISOString() } })); setNow(true) }, true)
+  return { known: now || known.data, busy, error, confirm }
+}
+function PrivacyText() {
+  return (
+    <>
+      <p className="text-lg font-bold">Was du hier einträgst, siehst in der App nur du.</p>
+      <ul className="my-3 grid list-disc gap-1.5 pl-5">
+        <li>Andere Mitglieder sehen es nicht.</li>
+        <li>Die Admins deines Vereins sehen es nicht.</li>
+        <li>Auch die Global Admins der App sehen es nicht.</li>
+      </ul>
+      <p className="text-ink-soft">Nur der Betreiber kommt für Wartung und Fehlersuche technisch an die Datenbank. Mehr dazu steht in der <Link to="/datenschutz" className="font-bold text-ink underline decoration-honey-500 underline-offset-4">Datenschutzerklärung</Link>.</p>
+    </>
+  )
+}
+const KNOWN = 'Ich weiß Bescheid'
+
+/** Beim ersten Öffnen bestätigt jeder einmal, wer die Daten sehen kann */
 export function HoneyStore() {
+  const { known, busy, error, confirm } = usePrivacyKnown()
+  if (known) return <StoreView />
+  return (
+    <Page title="Honiglager" action={<Beta />}>
+      {known === null ? <Loading /> : (
+        <Card>
+          <div className="mb-3 flex items-center gap-3"><LuLockKeyhole className="size-8 shrink-0 text-leaf" aria-hidden /><h2 className="text-2xl font-extrabold">Dein Honiglager ist privat</h2></div>
+          <PrivacyText />
+          {error && <div className="mt-4"><ErrorBox text={error} /></div>}
+          <Button full className="mt-5" busy={busy} onClick={confirm}>{KNOWN}</Button>
+        </Card>
+      )}
+    </Page>
+  )
+}
+
+/** Frage nach einer Ernte, ob der Honig ins Lager soll. Wer das Lager noch nicht kennt, bestätigt zuerst den Hinweis. */
+export function HarvestToStore({ harvest, onClose }: { harvest: HarvestInfo; onClose: () => void }) {
+  const { known, busy, error, confirm } = usePrivacyKnown()
+  if (known === null) return null
+  if (known) return <LotForm harvest={harvest} onClose={onClose} />
+  return (
+    <Modal title="Ins Honiglager buchen?" onClose={onClose}>
+      <p className="mb-3">Deine Ernte über <b>{fmtKg(harvest.kg)}</b> ist gespeichert. Du kannst den Honig auch in dein Honiglager buchen.</p>
+      <PrivacyText />
+      {error && <div className="mt-4"><ErrorBox text={error} /></div>}
+      <div className="mt-5 flex gap-3"><Button variant="ghost" onClick={onClose} disabled={busy}>Nein, danke</Button><Button className="flex-1" busy={busy} onClick={confirm}>{KNOWN}</Button></div>
+    </Modal>
+  )
+}
+
+/** Honiglager: Gebinde, Gläser, Ausbuchungen und Einnahmen. Nur für die Person selbst. */
+function StoreView() {
   const { me } = useMe()
   const loaded = useLoad(() => loadStore(me.id), [me.id])
   useOnSynced(loaded.reload)
@@ -95,7 +153,7 @@ function LotCard({ lot: l, open }: { lot: Lot; open: (d: Dialog) => void }) {
 }
 
 /** Einlagern oder ändern. Mit harvest fragt die App nach einer Ernte, ob der Honig ins Lager soll. */
-export function LotForm({ lot, harvest, onClose, onSaved }: { lot?: Lot; harvest?: HarvestInfo; onClose: () => void; onSaved?: () => void }) {
+function LotForm({ lot, harvest, onClose, onSaved }: { lot?: Lot; harvest?: HarvestInfo; onClose: () => void; onSaved?: () => void }) {
   const { f, set } = useForm({
     type: lot?.honey_type ?? harvest?.type ?? '', count: numText(lot?.containers ?? 1), kg: numText(lot?.kg_each ?? harvest?.kg), water: numText(lot?.water_content ?? harvest?.water),
     year: String(lot?.harvest_year ?? (harvest?.date ?? isoDay()).slice(0, 4)), state: lot?.state ?? ('fluessig' as HoneyState), on: lot?.stored_on ?? isoDay(), note: lot?.note ?? '',

@@ -12,7 +12,7 @@ import { PickMany } from '../components/Toggle'
 import { colonyKind } from '../components/Hive'
 import { Page } from '../components/Layout'
 import { groupByApiary } from './QuickEntry'
-import { LotForm } from './HoneyStore'
+import { HarvestToStore } from './HoneyStore'
 import type { HarvestInfo } from './HoneyStore'
 
 const NO_TYPE = 'Ohne Angabe'
@@ -80,7 +80,7 @@ export function Honey() {
         }}
       </Loaded>
       {adding && state.data && <HarvestMany colonies={active} apiaries={state.data.apiaries} onClose={() => { setAdding(false); setStore(fresh.current); fresh.current = null }} onSaved={(h) => { fresh.current = h; state.reload() }} />}
-      {store && <LotForm harvest={store} onClose={() => setStore(null)} />}
+      {store && <HarvestToStore harvest={store} onClose={() => setStore(null)} />}
     </Page>
   )
 }

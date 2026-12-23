@@ -22,7 +22,7 @@ import { colonyKind, Hive, QueenYear } from '../components/Hive'
 import { ColonyForm, ColonyStatus } from './Colonies'
 import { Access, Author } from './HiveAccess'
 import type { HiveAccess } from './HiveAccess'
-import { LotForm } from './HoneyStore'
+import { HarvestToStore } from './HoneyStore'
 import type { HarvestInfo } from './HoneyStore'
 import { PdfExport } from './PdfExport'
 import { Queen, Varroa } from './HiveHealth'
@@ -570,7 +570,7 @@ function Harvests({ colonyId, mine }: { colonyId: string; mine: boolean }) {
       </Loaded>
       {edit && <HarvestForm colonyId={colonyId} item={edit === 'new' ? null : edit} onClose={() => { setEdit(null); setStore(fresh.current); fresh.current = null }}
         onSaved={(h) => { if (h && mine) fresh.current = h; state.reload() }} />}
-      {store && <LotForm harvest={store} onClose={() => setStore(null)} />}
+      {store && <HarvestToStore harvest={store} onClose={() => setStore(null)} />}
     </>
   )
 }
