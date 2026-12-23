@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LuCheck, LuChevronLeft, LuChevronRight, LuMail, LuMapPin, LuPencil, LuPhone, LuPlus, LuTrash2, LuX } from 'react-icons/lu'
+import { LuCheck, LuMail, LuMapPin, LuPencil, LuPhone, LuPlus, LuTrash2, LuX } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { q, removeImages, uploadImage, useLoad } from '../lib/data'
 import { fmtDate, fmtDateTime, isoDay, orNull, requireNum, toLocalInput, numText, UserError } from '../lib/format'
@@ -8,9 +8,11 @@ import { clubTab } from '../lib/clubTab'
 import { Link } from '../lib/router'
 import { supabase } from '../lib/supabase'
 import type { ClubEvent, Contact, FeedOrder, FeedProduct, Rsvp } from '../lib/types'
-import { Avatar, Badge, Button, Card, Check, confirmAction, cx, Empty, FilePick, FormModal, Loaded, Modal, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
+import { Avatar, Badge, Button, Card, Check, confirmAction, Empty, FilePick, FormModal, Loaded, Modal, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 import { ClubSwitch } from '../components/ClubSwitch'
+import { firstOfMonth, MonthCalendar, monthRange } from '../components/MonthCalendar'
 import { Page } from '../components/Layout'
+import { RsvpOverview } from './RsvpOverview'
 import { Swarms } from './Swarms'
 import { Links } from './Links'
 import { notifyMembers } from '../lib/notify'
@@ -33,18 +35,26 @@ export function Club({ start }: { start?: ClubTab }) {
 }
 
 // ------------------------------------------------------------ Termine
-const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
-
 function Events() {
-  const { me, isAdmin, club } = useMe()
-  const [view, setView] = useState<'monat' | 'liste'>('liste')
-  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
+  const { clubAdmin } = useMe()
+  const [view, setView] = useState<'liste' | 'monat' | 'zusagen'>('liste')
+  const tabs = { liste: 'Liste', monat: 'Kalender', ...(clubAdmin ? { zusagen: 'Zu- und Absagen' } : {}) } as Record<typeof view, string>
+  return (
+    <>
+      <Tabs label="Ansicht" tabs={tabs} value={view} onChange={setView} />
+      {view === 'zusagen' && clubAdmin ? <RsvpOverview /> : <EventList view={view === 'monat' ? 'monat' : 'liste'} />}
+    </>
+  )
+}
+
+function EventList({ view }: { view: 'monat' | 'liste' }) {
+  const { me, clubAdmin, club } = useMe()
+  const [month, setMonth] = useState(() => firstOfMonth(new Date()))
   const [day, setDay] = useState<string | null>(null)
   const [edit, setEdit] = useState<ClubEvent | 'new' | null>(null)
   const [past, setPast] = useState(false)
   const today = isoDay()
-  const from = view === 'monat' ? isoDay(month) : today
-  const until = isoDay(new Date(month.getFullYear(), month.getMonth() + 1, 0))
+  const { from, until } = monthRange(month)
   const state = useLoad(async () => {
     let query = supabase.from('events').select('*').eq('club_id', club!.id)
     if (view === 'monat') query = query.gte('event_date', from).lte('event_date', until)
@@ -55,7 +65,6 @@ function Events() {
     return { events, mine: new Map(mine.map((r) => [r.event_id, r.status])) }
   }, [view, view === 'monat' ? from : past, me.id, club!.id])
 
-  const move = (by: number) => { setDay(null); setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1)) }
   const list = (data: { events: ClubEvent[]; mine: Map<string, Rsvp['status']> }, events: ClubEvent[]) => (
     <div className="grid gap-3">
       {events.map((e) => <EventCard key={e.id} event={e} mine={data.mine.get(e.id)} onEdit={() => setEdit(e)} onChanged={state.reload} />)}
@@ -63,40 +72,19 @@ function Events() {
   )
   return (
     <>
-      <div className="flex gap-3">
-        <div className="flex-1"><Tabs label="Ansicht" tabs={{ liste: 'Liste', monat: 'Kalender' }} value={view} onChange={setView} /></div>
-        {isAdmin && <Button className="min-h-14" onClick={() => setEdit('new')}><LuPlus className="size-5" /> Termin</Button>}
-      </div>
+      {clubAdmin && <Button full onClick={() => setEdit('new')}><LuPlus className="size-5" /> Termin anlegen</Button>}
       {view === 'monat' && (
-        <Card className="px-2!">
-          <div className="flex items-center">
-            <Button variant="ghost" className="px-0!" label="Voriger Monat" onClick={() => move(-1)}><LuChevronLeft className="size-6" /></Button>
-            <h2 className="flex-1 text-center text-xl font-extrabold" aria-live="polite">{MONTHS[month.getMonth()]} {month.getFullYear()}</h2>
-            <Button variant="ghost" className="px-0!" label="Nächster Monat" onClick={() => move(1)}><LuChevronRight className="size-6" /></Button>
-          </div>
-          <div className="grid grid-cols-7 text-center">
-            {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => <span key={d} className="py-1 text-sm font-bold text-ink-soft">{d}</span>)}
-            {Array.from({ length: (month.getDay() + 6) % 7 }, (_, i) => <span key={`x${i}`} />)}
-            {Array.from({ length: Number(until.slice(8)) }, (_, i) => {
-              const iso = `${from.slice(0, 8)}${String(i + 1).padStart(2, '0')}`
-              const count = state.data?.events.filter((e) => e.event_date === iso).length ?? 0
-              return (
-                <button key={iso} type="button" aria-pressed={day === iso} onClick={() => setDay(day === iso ? null : iso)}
-                  aria-label={`${fmtDate(iso)}${count ? `, ${count === 1 ? 'ein Termin' : `${count} Termine`}` : ''}`}
-                  className={cx('m-0.5 flex min-h-12 flex-col items-center justify-center rounded-xl', count > 0 ? 'bg-honey-300 font-extrabold' : 'hover:bg-honey-100', iso === today && 'ring-2 ring-ink', day === iso && 'bg-ink text-honey-50')}>
-                  {i + 1}
-                </button>
-              )
-            })}
-          </div>
-        </Card>
+        <MonthCalendar month={month} onMonth={setMonth} day={day} onDay={setDay} about={(iso) => {
+          const count = state.data?.events.filter((e) => e.event_date === iso).length
+          return count ? { label: count === 1 ? 'ein Termin' : `${count} Termine` } : null
+        }} />
       )}
       <Loaded state={state} text="Termine werden geladen …">
         {(data) => {
           const events = view === 'monat' && day ? data.events.filter((e) => e.event_date === day) : data.events
           if (events.length) return list(data, events)
           return <Empty title={day && view === 'monat' ? `Nichts am ${fmtDate(day)}` : 'Keine Termine'}
-            text={view === 'liste' && past ? 'Es gibt noch keine vergangenen Termine.' : isAdmin ? 'Lege einen Termin an, damit die Mitglieder zusagen können.' : 'Hier steht gerade nichts an. Neue Termine erscheinen automatisch.'} />
+            text={view === 'liste' && past ? 'Es gibt noch keine vergangenen Termine.' : clubAdmin ? 'Lege einen Termin an, damit die Mitglieder zusagen können.' : 'Hier steht gerade nichts an. Neue Termine erscheinen automatisch.'} />
         }}
       </Loaded>
       {view === 'liste' && <Button variant="soft" onClick={() => setPast(!past)}>{past ? 'Kommende Termine zeigen' : 'Vergangene Termine zeigen'}</Button>}
@@ -106,7 +94,7 @@ function Events() {
 }
 
 function EventCard({ event: e, mine, onEdit, onChanged }: { event: ClubEvent; mine?: Rsvp['status']; onEdit: () => void; onChanged: () => void }) {
-  const { me, isAdmin } = useMe()
+  const { me, clubAdmin } = useMe()
   const [showList, setShowList] = useState(false)
   const { busy, run } = useAction()
   const over = e.event_date < isoDay()
@@ -126,7 +114,7 @@ function EventCard({ event: e, mine, onEdit, onChanged }: { event: ClubEvent; mi
           <h3 className="text-xl font-extrabold [overflow-wrap:anywhere]">{e.title}</h3>
           {e.location && <p className="flex items-center gap-1.5 text-ink-soft"><LuMapPin className="size-4 shrink-0" aria-label="Ort" /> {e.location}</p>}
         </div>
-        {isAdmin && (
+        {clubAdmin && (
           <div className="-mr-2 -mt-2 flex">
             <Button variant="ghost" className="px-0!" label="Bearbeiten" onClick={onEdit}><LuPencil className="size-5" /></Button>
             <Button variant="ghost" className="px-0!" label="Löschen" onClick={remove}><LuTrash2 className="size-5" /></Button>
@@ -141,7 +129,7 @@ function EventCard({ event: e, mine, onEdit, onChanged }: { event: ClubEvent; mi
             <Button variant={mine === 'not_attending' ? 'dark' : 'soft'} disabled={busy} onClick={() => answer('not_attending')}>{mine === 'not_attending' && <LuX className="size-5" />} Ich komme nicht</Button>
           </>
         )}
-        {isAdmin && <Button variant="ghost" onClick={() => setShowList(true)}>Rückmeldungen</Button>}
+        {clubAdmin && <Button variant="ghost" onClick={() => setShowList(true)}>Rückmeldungen</Button>}
       </div>
       {showList && <RsvpList event={e} onClose={() => setShowList(false)} />}
     </Card>
@@ -207,7 +195,7 @@ function EventForm({ item, day, onClose, onSaved }: { item: ClubEvent | null; da
 
 // ------------------------------------------------------------ Kontakte
 function Contacts() {
-  const { isAdmin, club } = useMe()
+  const { clubAdmin, club } = useMe()
   const state = useLoad(() => q<Contact[]>(supabase.from('contacts').select('*').eq('club_id', club!.id).order('created_at')), [club!.id])
   const [edit, setEdit] = useState<Contact | 'new' | null>(null)
   const { run } = useAction()
@@ -222,7 +210,7 @@ function Contacts() {
   const linkClass = 'flex min-h-12 min-w-0 items-center gap-3 rounded-xl bg-honey-100 px-3 font-bold [overflow-wrap:anywhere] hover:bg-honey-200'
   return (
     <>
-      {isAdmin && <Button full onClick={() => setEdit('new')}><LuPlus className="size-5" /> Kontakt anlegen</Button>}
+      {clubAdmin && <Button full onClick={() => setEdit('new')}><LuPlus className="size-5" /> Kontakt anlegen</Button>}
       <Loaded state={state} text="Kontakte werden geladen …">
         {(list) => list.length ? (
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -237,7 +225,7 @@ function Contacts() {
                     {c.phone && <a className={linkClass} href={`tel:${c.phone.replace(/[^+\d]/g, '')}`}><LuPhone className="size-5 shrink-0" aria-label="Anrufen" /> {c.phone}</a>}
                     {c.email && <a className={linkClass} href={`mailto:${c.email}`}><LuMail className="size-5 shrink-0" aria-label="E-Mail schreiben" /> {c.email}</a>}
                   </div>
-                  {isAdmin && (
+                  {clubAdmin && (
                     <div className="mt-2 flex gap-2">
                       <Button variant="ghost" onClick={() => setEdit(c)}><LuPencil className="size-5" /> Bearbeiten</Button>
                       <Button variant="ghost" onClick={() => remove(c)}><LuTrash2 className="size-5" /> Löschen</Button>
@@ -247,7 +235,7 @@ function Contacts() {
               </li>
             ))}
           </ul>
-        ) : <Empty title="Noch keine Kontakte" text={isAdmin ? 'Trage Vorstand, Bienensachverständige und andere Ansprechpersonen ein.' : 'Dein Verein hat noch keine Ansprechpersonen eingetragen.'} />}
+        ) : <Empty title="Noch keine Kontakte" text={clubAdmin ? 'Trage Vorstand, Bienensachverständige und andere Ansprechpersonen ein.' : 'Dein Verein hat noch keine Ansprechpersonen eingetragen.'} />}
       </Loaded>
       {edit && <ContactForm item={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={state.reload} />}
     </>
@@ -287,12 +275,12 @@ export const isOpen = (o: FeedOrder) => o.status === 'open' && new Date(o.deadli
 export const OrderBadge = ({ order }: { order: FeedOrder }) => <Badge tone={isOpen(order) ? 'green' : 'grey'}>{isOpen(order) ? 'Offen' : 'Geschlossen'}</Badge>
 
 function Orders() {
-  const { isAdmin, club } = useMe()
+  const { clubAdmin, club } = useMe()
   const state = useLoad(() => q<FeedOrder[]>(supabase.from('feed_orders').select('*').eq('club_id', club!.id).order('deadline', { ascending: false }).limit(100)), [club!.id])
   const [creating, setCreating] = useState(false)
   return (
     <>
-      {isAdmin && <Button full onClick={() => setCreating(true)}><LuPlus className="size-5" /> Sammelbestellung anlegen</Button>}
+      {clubAdmin && <Button full onClick={() => setCreating(true)}><LuPlus className="size-5" /> Sammelbestellung anlegen</Button>}
       <Loaded state={state} text="Bestellungen werden geladen …">
         {(list) => list.length ? (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -303,7 +291,7 @@ function Orders() {
               </Link>
             ))}
           </div>
-        ) : <Empty title="Keine Sammelbestellung" text={isAdmin ? 'Lege eine Bestellung mit Artikeln, Preisen und Frist an.' : 'Sobald dein Verein Futter bestellt, kannst du hier deine Mengen eintragen.'} />}
+        ) : <Empty title="Keine Sammelbestellung" text={clubAdmin ? 'Lege eine Bestellung mit Artikeln, Preisen und Frist an.' : 'Sobald dein Verein Futter bestellt, kannst du hier deine Mengen eintragen.'} />}
       </Loaded>
       {creating && <OrderForm onClose={() => setCreating(false)} onSaved={state.reload} />}
     </>

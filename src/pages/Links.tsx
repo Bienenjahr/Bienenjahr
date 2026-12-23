@@ -13,13 +13,13 @@ const domain = (url: string) => { try { return new URL(url).hostname.replace(/^w
 
 /** Bereich mit Vorschlägen: Admins geben frei oder lehnen ab, Mitglieder sehen ihre eigenen */
 function Proposals({ list, onEdit, onChanged }: { list: ClubLink[]; onEdit: (l: ClubLink) => void; onChanged: () => void }) {
-  const { isAdmin } = useMe()
+  const { clubAdmin } = useMe()
   const { busy, run } = useAction()
   const names = useLoad(async () => {
     const ids = [...new Set(list.map((l) => l.suggested_by).filter(Boolean))]
-    const rows = isAdmin && ids.length ? await q<{ id: string; full_name: string; email: string }[]>(supabase.from('profiles').select('id, full_name, email').in('id', ids)) : []
+    const rows = clubAdmin && ids.length ? await q<{ id: string; full_name: string; email: string }[]>(supabase.from('profiles').select('id, full_name, email').in('id', ids)) : []
     return new Map(rows.map((p) => [p.id, p.full_name || p.email]))
-  }, [list, isAdmin])
+  }, [list, clubAdmin])
   const approve = (l: ClubLink) => run(async () => {
     await q(supabase.from('club_links').update({ status: 'approved' }).eq('id', l.id).select().single())
     toast('Link freigegeben')
@@ -27,30 +27,30 @@ function Proposals({ list, onEdit, onChanged }: { list: ClubLink[]; onEdit: (l: 
     onChanged()
   })
   const remove = async (l: ClubLink) => {
-    const ok = isAdmin
+    const ok = clubAdmin
       ? await confirmAction('Vorschlag ablehnen?', `„${l.title}“ wird entfernt.`, 'Ablehnen')
       : await confirmAction('Vorschlag zurückziehen?', `„${l.title}“ wird entfernt.`, 'Zurückziehen')
-    if (ok && await run(() => q(supabase.from('club_links').delete().eq('id', l.id)))) { toast(isAdmin ? 'Vorschlag abgelehnt' : 'Vorschlag zurückgezogen'); onChanged() }
+    if (ok && await run(() => q(supabase.from('club_links').delete().eq('id', l.id)))) { toast(clubAdmin ? 'Vorschlag abgelehnt' : 'Vorschlag zurückgezogen'); onChanged() }
   }
   return (
     <section className="grid gap-2">
-      <h2 className="text-xl font-extrabold">{isAdmin ? 'Vorgeschlagene Links' : 'Deine Vorschläge'}</h2>
+      <h2 className="text-xl font-extrabold">{clubAdmin ? 'Vorgeschlagene Links' : 'Deine Vorschläge'}</h2>
       <Card className="bg-honey-100! py-1!">
         <ul>
           {list.map((l) => (
             <li key={l.id} className="border-b border-honey-200 py-3 last:border-0">
-              {!isAdmin && <Badge tone="grey">Wartet auf Freigabe</Badge>}
+              {!clubAdmin && <Badge tone="grey">Wartet auf Freigabe</Badge>}
               <p className="text-lg font-extrabold leading-snug [overflow-wrap:anywhere]">{l.title}</p>
               {l.description && <p className="[overflow-wrap:anywhere]">{l.description}</p>}
               {/* Vor der Freigabe die ganze Adresse zeigen, nicht nur die Domain */}
               <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-bold underline decoration-honey-500 decoration-2 underline-offset-4 [overflow-wrap:anywhere]">
                 {l.url} <LuExternalLink className="size-4 shrink-0" aria-hidden />
               </a>
-              <p className="text-sm text-ink-soft">{l.category}{isAdmin && `, vorgeschlagen von ${(l.suggested_by && names.data?.get(l.suggested_by)) || 'einem Mitglied'}`}</p>
+              <p className="text-sm text-ink-soft">{l.category}{clubAdmin && `, vorgeschlagen von ${(l.suggested_by && names.data?.get(l.suggested_by)) || 'einem Mitglied'}`}</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                {isAdmin && <Button disabled={busy} onClick={() => approve(l)}><LuCheck className="size-5" /> Freigeben</Button>}
-                {isAdmin && <Button variant="ghost" className="px-0!" label={`${l.title} bearbeiten`} onClick={() => onEdit(l)}><LuPencil className="size-5" /></Button>}
-                <Button variant="ghost" disabled={busy} onClick={() => remove(l)}>{isAdmin ? 'Ablehnen' : 'Zurückziehen'}</Button>
+                {clubAdmin && <Button disabled={busy} onClick={() => approve(l)}><LuCheck className="size-5" /> Freigeben</Button>}
+                {clubAdmin && <Button variant="ghost" className="px-0!" label={`${l.title} bearbeiten`} onClick={() => onEdit(l)}><LuPencil className="size-5" /></Button>}
+                <Button variant="ghost" disabled={busy} onClick={() => remove(l)}>{clubAdmin ? 'Ablehnen' : 'Zurückziehen'}</Button>
               </div>
             </li>
           ))}
@@ -61,7 +61,7 @@ function Proposals({ list, onEdit, onChanged }: { list: ClubLink[]; onEdit: (l: 
 }
 
 export function Links() {
-  const { me, isAdmin, club } = useMe()
+  const { me, clubAdmin, club } = useMe()
   const state = useLoad(() => q<ClubLink[]>(supabase.from('club_links').select('*').eq('club_id', club!.id).order('title')), [club!.id])
   const [edit, setEdit] = useState<ClubLink | 'new' | null>(null)
   const { busy, run } = useAction()
@@ -71,11 +71,11 @@ export function Links() {
   }
   return (
     <>
-      <Button full onClick={() => setEdit('new')}><LuPlus className="size-5" /> {isAdmin ? 'Link hinzufügen' : 'Link vorschlagen'}</Button>
+      <Button full onClick={() => setEdit('new')}><LuPlus className="size-5" /> {clubAdmin ? 'Link hinzufügen' : 'Link vorschlagen'}</Button>
       <Loaded state={state} text="Links werden geladen …">
         {(all) => {
           const list = all.filter((l) => l.status === 'approved')
-          const pending = all.filter((l) => l.status === 'pending' && (isAdmin || l.suggested_by === me.id))
+          const pending = all.filter((l) => l.status === 'pending' && (clubAdmin || l.suggested_by === me.id))
           return (
           <>
             {pending.length > 0 && <Proposals list={pending} onEdit={setEdit} onChanged={state.reload} />}
@@ -96,7 +96,7 @@ export function Links() {
                             </span>
                             <LuExternalLink className="size-5 shrink-0 text-honey-500" aria-label="Öffnet eine andere Seite" />
                           </a>
-                          {isAdmin && (
+                          {clubAdmin && (
                             <div className="flex">
                               <Button variant="ghost" className="px-0!" label={`${l.title} bearbeiten`} onClick={() => setEdit(l)}><LuPencil className="size-5" /></Button>
                               <Button variant="ghost" className="px-0!" label={`${l.title} löschen`} disabled={busy} onClick={() => remove(l)}><LuTrash2 className="size-5" /></Button>
@@ -109,7 +109,7 @@ export function Links() {
                 </section>
               )
             })}
-            {!list.length && <Empty title="Noch keine Links" text={isAdmin ? 'Sammle hier Webseiten, die für deine Vereinsmitglieder wichtig sind.' : 'Kennst du eine hilfreiche Seite? Schlage sie vor.'} />}
+            {!list.length && <Empty title="Noch keine Links" text={clubAdmin ? 'Sammle hier Webseiten, die für deine Vereinsmitglieder wichtig sind.' : 'Kennst du eine hilfreiche Seite? Schlage sie vor.'} />}
           </>
           )
         }}
@@ -120,24 +120,24 @@ export function Links() {
 }
 
 function LinkForm({ item, onClose, onSaved }: { item: ClubLink | null; onClose: () => void; onSaved: () => void }) {
-  const { me, isAdmin, club } = useMe()
+  const { me, clubAdmin, club } = useMe()
   const { f, set } = useForm({ title: item?.title ?? '', url: item?.url ?? '', description: item?.description ?? '', category: item?.category ?? 'Verein' })
   const save = async () => {
     const row = { title: f.title.trim(), url: webAddress(f.url), description: orNull(f.description), category: f.category }
     const saved = await q<ClubLink>(item
       ? supabase.from('club_links').update(row).eq('id', item.id).select().single()
-      : supabase.from('club_links').insert({ ...row, club_id: club!.id, ...(isAdmin ? { status: 'approved' } : { status: 'pending', suggested_by: me.id }) }).select().single())
-    if (!isAdmin) callFunction('notify', { type: 'link_suggested', id: saved.id }).catch(() => undefined)
-    toast(isAdmin ? 'Link gespeichert' : 'Vorschlag eingereicht')
+      : supabase.from('club_links').insert({ ...row, club_id: club!.id, ...(clubAdmin ? { status: 'approved' } : { status: 'pending', suggested_by: me.id }) }).select().single())
+    if (!clubAdmin) callFunction('notify', { type: 'link_suggested', id: saved.id }).catch(() => undefined)
+    toast(clubAdmin ? 'Link gespeichert' : 'Vorschlag eingereicht')
     onSaved()
   }
   return (
-    <FormModal title={item ? 'Link bearbeiten' : isAdmin ? 'Link hinzufügen' : 'Link vorschlagen'} submit={isAdmin ? 'Speichern' : 'Vorschlagen'} onSave={save} onClose={onClose}>
+    <FormModal title={item ? 'Link bearbeiten' : clubAdmin ? 'Link hinzufügen' : 'Link vorschlagen'} submit={clubAdmin ? 'Speichern' : 'Vorschlagen'} onSave={save} onClose={onClose}>
       <TextField label="Bezeichnung" required maxLength={120} value={f.title} onChange={set('title')} />
       <TextField label="Adresse" required maxLength={2000} placeholder="www.beispiel.de" value={f.url} onChange={set('url')} />
       <TextField label="Kurze Beschreibung" maxLength={300} value={f.description} onChange={set('description')} />
       <Select label="Kategorie" options={LINK_CATEGORIES} value={f.category} onChange={set('category')} />
-      {!isAdmin && <p className="text-ink-soft">Ein Admin prüft deinen Vorschlag. Danach sehen ihn alle Vereinsmitglieder.</p>}
+      {!clubAdmin && <p className="text-ink-soft">Ein Admin prüft deinen Vorschlag. Danach sehen ihn alle Vereinsmitglieder.</p>}
     </FormModal>
   )
 }

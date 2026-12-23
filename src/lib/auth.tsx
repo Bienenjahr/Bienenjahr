@@ -37,7 +37,8 @@ const MODE = 'adminmodus'
 export function useMe() {
   const { profile, role, clubs, club, setClub, adminMode, setAdminMode, refresh } = useAuth()
   // isAdmin und isGlobal gelten nur bei eingeschaltetem Admin-Modus, canAdmin sagt, ob jemand ihn einschalten darf.
-  return { me: profile!, clubs, club, setClub, role, canAdmin: isAdminRole(role), isAdmin: adminMode, isGlobal: adminMode && role === 'global_admin', setAdminMode, isClub: club !== null, limit: colonyLimit(role), refresh }
+  // clubAdmin gilt immer: Im Bereich Verein legen Admins Termine, Bestellungen, Kontakte und Links auch ohne den Modus an.
+  return { me: profile!, clubs, club, setClub, role, canAdmin: isAdminRole(role), isAdmin: adminMode, clubAdmin: isAdminRole(role) && club !== null, isGlobal: adminMode && role === 'global_admin', setAdminMode, isClub: club !== null, limit: colonyLimit(role), refresh }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

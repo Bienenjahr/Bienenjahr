@@ -36,7 +36,7 @@ export function Swarms() {
 }
 
 function SwarmCard({ swarm: s, tagOf, onChanged }: { swarm: SwarmReport; tagOf: (id: string | null) => Role | null; onChanged: () => void }) {
-  const { me, isAdmin } = useMe()
+  const { me, clubAdmin } = useMe()
   const { busy, run } = useAction()
   const take = (yes: boolean) => run(async () => {
     const ok = await q<boolean>(supabase.rpc('take_swarm', { _id: s.id, _take: yes }))
@@ -58,7 +58,7 @@ function SwarmCard({ swarm: s, tagOf, onChanged }: { swarm: SwarmReport; tagOf: 
           <h3 className="mt-2 flex items-start gap-2 text-xl font-extrabold [overflow-wrap:anywhere]"><LuMapPin className="mt-1 size-5 shrink-0" aria-hidden /> {s.location}</h3>
           <p className="text-sm text-ink-soft">{fmtDateTime(s.created_at)}, gemeldet von {s.reporter_id === me.id ? 'dir' : s.reporter_name || 'einem Mitglied'} {s.reporter_id !== me.id && <AdminTag role={tagOf(s.reporter_id)} />}</p>
         </div>
-        {(s.reporter_id === me.id || isAdmin) && <Button variant="ghost" className="-mr-2 -mt-2 px-0!" label="Meldung löschen" disabled={busy} onClick={remove}><LuTrash2 className="size-5" /></Button>}
+        {(s.reporter_id === me.id || clubAdmin) && <Button variant="ghost" className="-mr-2 -mt-2 px-0!" label="Meldung löschen" disabled={busy} onClick={remove}><LuTrash2 className="size-5" /></Button>}
       </div>
       {s.details && <p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere]">{s.details}</p>}
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -66,7 +66,7 @@ function SwarmCard({ swarm: s, tagOf, onChanged }: { swarm: SwarmReport; tagOf: 
         <a className={link} href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(s.location)}`} target="_blank" rel="noopener noreferrer"><LuMap className="size-5 shrink-0" aria-hidden /> Auf der Karte suchen</a>
       </div>
       {!s.taken_at && <Button full className="mt-3" busy={busy} onClick={() => take(true)}>Ich kümmere mich</Button>}
-      {s.taken_at && (s.taken_by === me.id || isAdmin) && <Button variant="ghost" className="mt-2" busy={busy} onClick={() => take(false)}>Wieder freigeben</Button>}
+      {s.taken_at && (s.taken_by === me.id || clubAdmin) && <Button variant="ghost" className="mt-2" busy={busy} onClick={() => take(false)}>Wieder freigeben</Button>}
     </Card>
   )
 }

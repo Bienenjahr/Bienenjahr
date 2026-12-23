@@ -16,7 +16,7 @@ interface Person { id: string; full_name: string; email: string; membership_numb
 interface Data { order: FeedOrder; products: FeedProduct[]; items: FeedItem[]; people: Person[] }
 
 export function OrderDetail({ id }: { id: string }) {
-  const { me, isAdmin } = useMe()
+  const { me, clubAdmin } = useMe()
   const [editing, setEditing] = useState(false)
   const { busy, run } = useAction()
   const state = useLoad<Data>(async () => {
@@ -25,12 +25,12 @@ export function OrderDetail({ id }: { id: string }) {
       q<FeedProduct[]>(supabase.from('feed_order_products').select('*').eq('order_id', id).order('name')),
     ])
     const amounts = supabase.from('feed_order_items').select('*').in('product_id', products.map((p) => p.id))
-    const items = products.length ? await q<FeedItem[]>(isAdmin ? amounts : amounts.eq('user_id', me.id)) : []
+    const items = products.length ? await q<FeedItem[]>(clubAdmin ? amounts : amounts.eq('user_id', me.id)) : []
     const ids = [...new Set(items.map((i) => i.user_id))]
-    const people = isAdmin && ids.length
+    const people = clubAdmin && ids.length
       ? await q<Person[]>(supabase.from('profiles').select('id, full_name, email, membership_number').in('id', ids).order('full_name')) : []
     return { order, products, items, people }
-  }, [id, me.id, isAdmin])
+  }, [id, me.id, clubAdmin])
 
   const setStatus = async (order: FeedOrder, status: FeedOrder['status']) => {
     if (status === 'closed' && !(await confirmAction('Bestellung schließen?', 'Danach können Mitglieder ihre Mengen nicht mehr ändern. Du kannst sie später wieder öffnen.', 'Schließen'))) return
@@ -55,7 +55,7 @@ export function OrderDetail({ id }: { id: string }) {
             </div>
             {d.order.description && <p className="max-w-prose whitespace-pre-line [overflow-wrap:anywhere]">{d.order.description}</p>}
             <MyOrder data={d} onSaved={state.reload} />
-            {isAdmin && (
+            {clubAdmin && (
               <>
                 <h2 className="mt-4 text-2xl font-extrabold">Auswertung</h2>
                 <Totals data={d} />
