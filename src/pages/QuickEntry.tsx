@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMe } from '../lib/auth'
-import { loadApiaries, loadColonies, loadColoniesOf, loadSitesOf } from '../lib/colonies'
+import { loadApiaries, loadColonies, loadColoniesOf, loadSitesOf, sortColonies } from '../lib/colonies'
 import { useLoad } from '../lib/data'
 import { isoDay, orNull, parseNum, UserError } from '../lib/format'
 import { QUEUED, saveOrQueue } from '../lib/offline'
@@ -9,8 +9,9 @@ import { navigate } from '../lib/router'
 import { viewing } from '../lib/shares'
 import { ACIDS, STRENGTH } from '../lib/types'
 import type { Acid, Apiary, Colony } from '../lib/types'
-import { Button, Card, Check, Empty, ErrorBox, Loaded, Select, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
+import { Button, Card, Check, cx, Empty, ErrorBox, Loaded, Select, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 import { PickMany, Toggle } from '../components/Toggle'
+import { colonyKind } from '../components/Hive'
 import { Page } from '../components/Layout'
 import { ChangeRows, readChanges } from './ColonyDetail'
 import type { ChangeRow } from './ColonyDetail'
@@ -36,7 +37,8 @@ export function QuickEntry() {
   )
 }
 
-export function groupByApiary(colonies: Colony[], apiaries: Apiary[]) {
+export function groupByApiary(unsorted: Colony[], apiaries: Apiary[]) {
+  const colonies = sortColonies(unsorted)
   const known = new Set(apiaries.map((a) => a.id))
   return [
     ...apiaries.map((a) => ({ id: a.id, name: a.name, list: colonies.filter((c) => c.apiary_id === a.id) })),
@@ -56,7 +58,7 @@ function QuickForm({ colonies, apiaries, own }: { colonies: Colony[]; apiaries: 
   const [adjust, setAdjust] = useState(true)
   const { busy, error, run } = useAction()
   const patch = (id: string, part: Partial<Quick>) => setEach((old) => ({ ...old, [id]: { ...(old[id] ?? EMPTY), ...part } }))
-  const chosen = colonies.filter((c) => picked.includes(c.id))
+  const chosen = sortColonies(colonies.filter((c) => picked.includes(c.id)))
 
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -108,8 +110,12 @@ function QuickForm({ colonies, apiaries, own }: { colonies: Colony[]; apiaries: 
       {chosen.map((c) => {
         const x = each[c.id] ?? EMPTY
         return (
-          <Card key={c.id} className="grid gap-3">
-            <h3 className="text-xl font-extrabold [overflow-wrap:anywhere]">{c.name}</h3>
+          <section key={c.id} className={cx('min-w-0 overflow-hidden rounded-2xl ring-2', colonyKind(c).tile)}>
+            <div className={cx('flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-2 sm:px-5', colonyKind(c).band)}>
+              <h3 className="min-w-0 text-xl font-extrabold [overflow-wrap:anywhere]">{c.name}</h3>
+              <span className="font-bold">{colonyKind(c).label}</span>
+            </div>
+            <div className="grid gap-3 p-4 sm:p-5">
             <div className="flex gap-2">
               <Toggle on={x.queen} onClick={() => patch(c.id, { queen: !x.queen })}>Königin</Toggle>
               <Toggle on={x.eggs} onClick={() => patch(c.id, { eggs: !x.eggs })}>Stifte</Toggle>
@@ -120,7 +126,8 @@ function QuickForm({ colonies, apiaries, own }: { colonies: Colony[]; apiaries: 
             </div>
             <TextField label="Futtervorrat" decimal suffix="kg" value={x.food} onChange={(food) => patch(c.id, { food })} />
             <TextArea label="Notiz" rows={2} value={x.notes} onChange={(notes) => patch(c.id, { notes })} />
-          </Card>
+            </div>
+          </section>
         )
       })}
       {error && <ErrorBox text={error} />}

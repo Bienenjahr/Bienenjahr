@@ -1,7 +1,7 @@
 import { useContext, useRef, useState } from 'react'
 import { LuCloudUpload, LuPencil, LuTrash2 } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
-import { loadColonies, loadColoniesOf } from '../lib/colonies'
+import { loadColonies, loadColoniesOf, sortColonies } from '../lib/colonies'
 import { q, useLoad } from '../lib/data'
 import { fmtDate, fmtNum, isoDay, numText, orNull, parseNum, requireNum, UserError } from '../lib/format'
 import { QUEUED, saveOrQueue } from '../lib/offline'
@@ -120,7 +120,7 @@ export function TreatmentForm({ colony, kind, item, onClose, onSaved }: { colony
   return (
     <FormModal title={`${acid.name} ${item ? 'bearbeiten' : 'eintragen'}`} onSave={save} onClose={onClose}>
       <TreatmentFields kind={kind} f={f} set={set} />
-      {Boolean(others.data?.length) && <PickMany title={`Gleich auch eintragen für (außer ${colony.name})`} items={others.data!} picked={more} onChange={setMore} />}
+      {Boolean(others.data?.length) && <PickMany title={`Gleich auch eintragen für (außer ${colony.name})`} items={sortColonies(others.data!)} picked={more} onChange={setMore} />}
     </FormModal>
   )
 }

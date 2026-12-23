@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { LuBookOpenCheck, LuFileText, LuListChecks, LuMapPin, LuPlus } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
-import { loadApiaries, loadColonies, loadColoniesOf, loadSitesOf } from '../lib/colonies'
+import { loadApiaries, loadColonies, loadColoniesOf, loadSitesOf, sortColonies } from '../lib/colonies'
 import { useOnSynced } from '../lib/offline'
 import { q, useLoad } from '../lib/data'
 import { fmtDate, numText, parseNum, requireNum } from '../lib/format'
@@ -19,7 +19,7 @@ import { groupByApiary } from './QuickEntry'
 import { PdfExport } from './PdfExport'
 import { Page } from '../components/Layout'
 import { MiteSpark } from '../components/MiteSpark'
-import { Hive, QueenYear } from '../components/Hive'
+import { colonyKind, Hive, QueenYear } from '../components/Hive'
 import { Toggle } from '../components/Toggle'
 
 export function ColonyStatus({ colony: c }: { colony: Colony }) {
@@ -31,14 +31,6 @@ export function ColonyStatus({ colony: c }: { colony: Colony }) {
     </>
   )
 }
-
-/** Wirtschaftsvölker sind golden, Ableger grün, Archiviertes grau. Der Name steht immer dabei. */
-export const colonyKind = (c: Pick<Colony, 'is_split' | 'status'>) => ({
-  label: c.is_split ? 'Ableger' : 'Wirtschaftsvolk',
-  ...(c.status === 'archived' ? { band: 'bg-stone-500 text-white', tile: 'bg-white ring-stone-300' }
-    : c.is_split ? { band: 'bg-leaf text-white', tile: 'bg-split-soft ring-leaf' }
-      : { band: 'bg-honey-400 text-ink', tile: 'bg-hive-soft ring-honey-400' }),
-})
 
 export function ColonyCard({ colony: c, mites }: { colony: Colony; mites?: MitePoint[] }) {
   const kind = colonyKind(c)
@@ -109,7 +101,7 @@ export function Colonies() {
       <Tabs label="Status" tabs={{ active: 'Aktiv', archived: 'Archiviert' }} value={filter} onChange={setFilter} />
       <Loaded state={state} text="Deine Völker werden geladen …">
         {(all) => {
-          const list = all.filter((c) => c.status === filter && c.name.toLowerCase().includes(search.trim().toLowerCase()))
+          const list = sortColonies(all.filter((c) => c.status === filter && c.name.toLowerCase().includes(search.trim().toLowerCase())))
           if (list.length) {
             return (
               <>

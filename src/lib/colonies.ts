@@ -5,6 +5,10 @@ import type { BroodTrap } from './trap'
 import { loadShares } from './shares'
 import type { Apiary, Colony, Harvest, Inspection, MiteCount, MiteTreatment, QueenChange, Reminder } from './types'
 
+/** Erst alle Ableger, dann alle Wirtschaftsvölker, jeweils nach dem Alphabet („Volk 2“ vor „Volk 10“) */
+export const sortColonies = <T extends Pick<Colony, 'is_split' | 'name'>>(list: T[]) =>
+  [...list].sort((a, b) => Number(b.is_split) - Number(a.is_split) || a.name.localeCompare(b.name, 'de', { numeric: true }))
+
 export const loadColonies = (userId: string) =>
   cached('colonies', () => q<Colony[]>(supabase.from('colony_overview').select('*').eq('owner_id', userId).order('name')))
 /** Völker einer verbundenen Person */

@@ -144,6 +144,8 @@ Datenbank weiterhin an der Rolle. Das Schildchen „Admin“ (Funktion `admin_ta
 `Admin IHU`. In der Datenbank sind das `club` oder `admin` zusammen mit `user_roles.club_id`. Vereinsbereiche sind vollständig getrennt, die Hilfe nutzen
 alle gemeinsam. Ein Konto gehört zu höchstens einem Verein.
 
+Die Stufen Imker, Imker Plus und Unlimited sind zurzeit ausgeblendet. Zum Einschalten in `src/lib/types.ts` `TIERS` auf `true` setzen.
+
 Wer sich registriert, startet mit Standard. Imker, Imker Plus und Unlimited fragt man beim Global Admin an, den Vereinszugang beim Admin des Vereins. Imker und Imker Plus heißen in der
 Datenbank `pay` und `pay2`. Eine Zahlungsabwicklung ist nicht eingebaut. Archivierte Völker zählen nicht zum Limit. Wer auf eine kleinere Stufe wechselt, behält alle
 Völker, kann aber erst unterhalb der Grenze neue anlegen. Die Grenzen stehen in `private.colony_limit` und `colonyLimit` in `src/lib/types.ts`.

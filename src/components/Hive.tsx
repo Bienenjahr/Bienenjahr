@@ -43,3 +43,11 @@ export function Hive({ colony, className }: { colony: Pick<Colony, 'boxes' | 'ho
     </svg>
   )
 }
+
+/** Wirtschaftsvölker sind golden, Ableger grün, Archiviertes grau. Der Name steht immer dabei. */
+export const colonyKind = (c: Pick<Colony, 'is_split' | 'status'>) => ({
+  label: c.is_split ? 'Ableger' : 'Wirtschaftsvolk',
+  ...(c.status === 'archived' ? { band: 'bg-stone-500 text-white', tile: 'bg-white ring-stone-300' }
+    : c.is_split ? { band: 'bg-leaf text-white', tile: 'bg-split-soft ring-leaf' }
+      : { band: 'bg-honey-400 text-ink', tile: 'bg-hive-soft ring-honey-400' }),
+})

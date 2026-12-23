@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react'
 import { LuBan, LuMailPlus, LuPencil, LuTrash2 } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { callFunction, q, useLoad } from '../lib/data'
+import { sortColonies } from '../lib/colonies'
 import { fmtDate } from '../lib/format'
 import { Link, navigate } from '../lib/router'
 import { supabase } from '../lib/supabase'
@@ -265,7 +266,7 @@ export function MemberDetail({ id }: { id: string }) {
               </div>
             </Card>
             <h2 className="text-2xl font-extrabold">Völker ({colonies.length})</h2>
-            {colonies.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-3">{colonies.map((c) => <ColonyCard key={c.id} colony={c} />)}</div>
+            {colonies.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-3">{sortColonies(colonies).map((c) => <ColonyCard key={c.id} colony={c} />)}</div>
               : <p className="text-ink-soft">Dieses Mitglied hat noch keine Völker angelegt.</p>}
           </>
         )}
