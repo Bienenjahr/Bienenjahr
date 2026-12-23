@@ -3,7 +3,7 @@ import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
 import type { PDFFont, PDFImage, PDFPage } from 'pdf-lib'
 import { changeText } from './changes'
 import { fmtDate, fmtKg, fmtNum, isoDay } from './format'
-import { ACIDS, BROOD, FORMATION, REASONS, STRENGTH, SWARM, TEMPER } from './types'
+import { ACIDS, BROOD, FORMATION, insertsOf, REASONS, STRENGTH, SWARM, TEMPER } from './types'
 import { trapFinished, trapSteps } from './trap'
 import type { BroodTrap } from './trap'
 import type { Colony, Harvest, Inspection, MiteCount, MiteTreatment, QueenChange } from './types'
@@ -125,6 +125,7 @@ export async function buildHivePdf(d: HivePdfInput): Promise<Uint8Array> {
     row('Standort', c.apiary_id && d.sites.get(c.apiary_id))
     row('Zargen', c.boxes)
     row('Honigräume', c.honey_supers)
+    row('Eingelegt', insertsOf(c).join(', '))
     row('Königinnenjahr', c.queen_year ?? 'unbekannt')
     row('Bildung', c.is_split && (c.formation_type ? `Ableger, ${FORMATION[c.formation_type]}` : 'Ableger'))
     row('Muttervolk', c.parent_colony_id && d.names.get(c.parent_colony_id))

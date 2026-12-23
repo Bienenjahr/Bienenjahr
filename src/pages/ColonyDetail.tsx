@@ -12,8 +12,8 @@ import { loadVarroa, toPoints, yearAgo } from '../lib/varroa'
 import { loadShares, shareName, useShares, viewing } from '../lib/shares'
 import type { Share } from '../lib/shares'
 import { supabase } from '../lib/supabase'
-import { BROOD, FORMATION, HIVE_ITEMS, REASONS, STRENGTH, SWARM, TEMPER } from '../lib/types'
-import type { Apiary, Colony, Harvest, HiveChange, Inspection } from '../lib/types'
+import { BROOD, FORMATION, HIVE_ITEMS, INSERTS, insertsOf, REASONS, STRENGTH, SWARM, TEMPER } from '../lib/types'
+import type { Apiary, Colony, Harvest, HiveChange, Insert, Inspection } from '../lib/types'
 import { Badge, Button, Card, Check, confirmAction, Empty, FilePick, FormModal, Loaded, Modal, Photo, Select, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 import { Page } from '../components/Layout'
 import { Toggle } from '../components/Toggle'
@@ -91,7 +91,8 @@ export function ColonyDetail({ id }: { id: string }) {
                 <div className="min-w-0 flex-1 self-start">
                   <div className="mb-2 flex flex-wrap gap-1.5"><ColonyStatus colony={c} /></div>
                   <Facts rows={[
-                    ['Standort', apiaries.find((a) => a.id === c.apiary_id)?.name], ['Zargen', c.boxes], ['Honigräume', c.honey_supers], ['Königin', <QueenYear key="q" year={c.queen_year} />],
+                    ['Standort', apiaries.find((a) => a.id === c.apiary_id)?.name], ['Zargen', c.boxes], ['Honigräume', c.honey_supers],
+                    ['Eingelegt', !(editable && c.status === 'active') && insertsOf(c).join(', ')], ['Königin', <QueenYear key="q" year={c.queen_year} />],
                     ['Bildung', c.formation_type && FORMATION[c.formation_type]],
                     ['Muttervolk', parent && <Link key="p" className="underline" to={`/voelker/${parent.id}`}>{parent.name}</Link>],
                     ['Ableger', splits.length > 0 && splits.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link className="underline" to={`/voelker/${s.id}`}>{s.name}</Link></span>)],
@@ -99,6 +100,7 @@ export function ColonyDetail({ id }: { id: string }) {
                   ]} />
                 </div>
                 </div>
+                {editable && c.status === 'active' && <Inserts colony={c} onChanged={state.reload} />}
                 {tab !== 'varroa' && mites.data && (
                   <button type="button" onClick={() => setTab('varroa')} aria-label="Varroa-Verlauf öffnen" className="mt-4 block w-full max-w-md rounded-xl border-t border-honey-200 pt-3 text-left"><MiteSpark points={mites.data} colony={c} /></button>
                 )}
@@ -126,6 +128,23 @@ export function ColonyDetail({ id }: { id: string }) {
         }}
       </Loaded>
     </Page>
+  )
+}
+
+/** Absperrgitter und Bienenflucht mit einem Tipp an- und abwählen */
+function Inserts({ colony, onChanged }: { colony: Colony; onChanged: () => Promise<void> }) {
+  const { busy, run } = useAction()
+  const toggle = async (key: Insert) => {
+    await run(async () => {
+      await q(supabase.from('colonies').update({ [key]: !colony[key] }).eq('id', colony.id).select().single())
+      toast(`${INSERTS[key]} ${colony[key] ? 'entfernt' : 'eingelegt'}`)
+      await onChanged()
+    })
+  }
+  return (
+    <div className="-mx-2 mt-4 flex max-w-md flex-wrap gap-2 [&>button]:min-w-[9.2rem]" role="group" aria-label="Im Volk eingelegt">
+      {(Object.keys(INSERTS) as Insert[]).map((key) => <Toggle key={key} on={Boolean(colony[key])} onClick={() => { if (!busy) toggle(key) }}>{INSERTS[key]}</Toggle>)}
+    </div>
   )
 }
 

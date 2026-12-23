@@ -8,7 +8,7 @@ import { fmtDate, numText, parseNum, requireNum } from '../lib/format'
 import { Link, navigate } from '../lib/router'
 import { shareName, useShares, viewing } from '../lib/shares'
 import { supabase } from '../lib/supabase'
-import { FORMATION, REASONS } from '../lib/types'
+import { FORMATION, INSERTS, insertsOf, REASONS } from '../lib/types'
 import { loadCardMites } from '../lib/varroa'
 import type { MitePoint } from '../lib/varroa'
 import type { Colony } from '../lib/types'
@@ -20,6 +20,7 @@ import { PdfExport } from './PdfExport'
 import { Page } from '../components/Layout'
 import { MiteSpark } from '../components/MiteSpark'
 import { Hive, QueenYear } from '../components/Hive'
+import { Toggle } from '../components/Toggle'
 
 export function ColonyStatus({ colony: c }: { colony: Colony }) {
   if (c.status === 'archived') return <Badge tone="grey">Archiviert: {REASONS[c.archive_reason ?? ''] ?? 'ohne Grund'}</Badge>
@@ -33,7 +34,7 @@ export function ColonyCard({ colony: c, mites }: { colony: Colony; mites?: MiteP
       <Hive colony={c} className="w-16 shrink-0" />
       <div className="min-w-0 flex-1 self-start">
         <h3 className="text-xl font-extrabold [overflow-wrap:anywhere]">{c.name}</h3>
-        <div className="my-1.5 flex flex-wrap gap-1.5"><ColonyStatus colony={c} /></div>
+        <div className="my-1.5 flex flex-wrap gap-1.5"><ColonyStatus colony={c} />{insertsOf(c).map((name) => <Badge key={name}>{name}</Badge>)}</div>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-[0.95rem] sm:gap-x-2 [&_dt]:text-ink-soft">
           <dt>Zargen</dt><dd className="font-bold">{c.boxes}</dd>
           <dt>Honigräume</dt><dd className="font-bold">{c.honey_supers}</dd>
@@ -136,12 +137,14 @@ export function ColonyForm({ colony, split, parents, onClose, onSaved }: {
     name: colony?.name ?? '', boxes: numText(colony?.boxes ?? 1), supers: numText(colony?.honey_supers ?? 0),
     queen: colony ? numText(colony.queen_year) : split ? String(year) : '',
     parent: colony?.parent_colony_id ?? '', formation: colony?.formation_type ?? '', site: colony?.apiary_id ?? '', newSite: '',
+    queen_excluder: colony?.queen_excluder ?? false, bee_escape: colony?.bee_escape ?? false,
   })
   const save = async () => {
     const row: Record<string, unknown> = {
       name: f.name.trim(), ...(own ? { apiary_id: f.site && f.site !== NEW_SITE ? f.site : null } : {}),
       boxes: requireNum(f.boxes, 'Zargen', { max: 20, int: true }),
       honey_supers: requireNum(f.supers || '0', 'Honigräume', { max: 20, int: true }),
+      queen_excluder: f.queen_excluder, bee_escape: f.bee_escape,
       queen_year: parseNum(f.queen, 'Königinnenjahr', { min: 2000, max: year, int: true }),
       is_split: split,
       parent_colony_id: split && f.parent ? f.parent : null,
@@ -169,6 +172,13 @@ export function ColonyForm({ colony, split, parents, onClose, onSaved }: {
       <div className="grid grid-cols-2 gap-4">
         <TextField label="Zargen" decimal value={f.boxes} onChange={set('boxes')} />
         {(!split || colony) && <TextField label="Honigräume" decimal value={f.supers} onChange={set('supers')} />}
+      </div>
+      <div>
+        <p className="mb-1 font-bold">Im Volk eingelegt</p>
+        <div className="flex flex-wrap gap-2 [&>button]:min-w-[9.2rem]" role="group" aria-label="Im Volk eingelegt">
+          <Toggle on={f.queen_excluder} onClick={() => set('queen_excluder')(!f.queen_excluder)}>{INSERTS.queen_excluder}</Toggle>
+          <Toggle on={f.bee_escape} onClick={() => set('bee_escape')(!f.bee_escape)}>{INSERTS.bee_escape}</Toggle>
+        </div>
       </div>
       <TextField label="Königinnenjahr" decimal hint="Leer lassen, wenn unbekannt." value={f.queen} onChange={set('queen')} />
       {split && (

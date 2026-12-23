@@ -28,6 +28,8 @@ export interface Colony {
   name: string
   boxes: number
   honey_supers: number
+  queen_excluder: boolean
+  bee_escape: boolean
   queen_year: number | null
   is_split: boolean
   parent_colony_id: string | null
@@ -165,6 +167,10 @@ export const helperLimit = (role: Role) => (role === 'unlimited' || role === 'gl
 export const PRICES = { standard: 0, pay: 2, pay2: 4, unlimited: 20 } as const
 export const FORMATION: Record<string, string> = { kunstschwarm: 'Kunstschwarm', gefangener_schwarm: 'Gefangener Schwarm' }
 export const REASONS: Record<string, string> = { dissolved: 'Aufgelöst', lost: 'Verlust' }
+/** Was gerade im Volk liegt und bei Bedarf an- und abgewählt wird */
+export const INSERTS = { queen_excluder: 'Absperrgitter', bee_escape: 'Bienenflucht' } as const
+export type Insert = keyof typeof INSERTS
+export const insertsOf = (c: Pick<Colony, Insert>) => (Object.keys(INSERTS) as Insert[]).filter((k) => c[k]).map((k) => INSERTS[k])
 export const BROOD: Record<string, string> = { geschlossen: 'Geschlossen', lueckenhaft: 'Lückenhaft', keine_brut: 'Keine Brut' }
 export const STRENGTH: Record<string, string> = { schwach: 'Schwach', mittel: 'Mittel', stark: 'Stark' }
 export const TEMPER: Record<string, string> = { sanft: 'Sanft', ruhig: 'Ruhig', unruhig: 'Unruhig', stechlustig: 'Stechlustig' }
