@@ -8,27 +8,43 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 self.addEventListener('message', (e) => {
   if (e.data?.type !== 'keep') return
   e.waitUntil(caches.open(SHELL).then((c) => Promise.all(e.data.urls.map(async (u) => {
-    if (!(await c.match(u))) await c.add(u).catch(() => undefined)
-  }))))
+    if (u === '/') return (await c.match(u)) ? undefined : saveShell(await fetch(u))
+    if (!isFile(await c.match(u))) await keep(u, await fetch(u))
+  })).catch(() => undefined)))
 })
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return
-  if (e.request.mode === 'navigate') e.respondWith(page(e.request))
+  if (e.request.mode === 'navigate') e.respondWith(page(e))
   else if (url.pathname.startsWith('/assets/')) e.respondWith(asset(e.request))
-  else if (/^\/[\w-]+\.(png|webmanifest)$/.test(url.pathname)) e.respondWith(fetch(e.request).then((r) => keep(e.request, r)).catch(() => caches.match(e.request)))
+  else if (/^\/[\w-]+\.(png|webmanifest|js)$/.test(url.pathname)) e.respondWith(fetch(e.request).then((r) => keep(e.request, r)).catch(() => caches.match(e.request)))
 })
 
+// Fehlt eine Datei, schickt der Server die Startseite. Als Programmdatei gespeichert, bliebe die App für immer weiß.
+const isFile = (r) => Boolean(r?.ok) && !/text\/html/.test(r.headers.get('content-type') ?? '')
 async function keep(request, response) {
-  if (response.ok) await (await caches.open(SHELL)).put(request, response.clone())
+  if (isFile(response)) await (await caches.open(SHELL)).put(request, response.clone())
   return response
 }
+// Merkt sich eine Startseite erst, wenn auch alle ihre Dateien da sind. Sonst passt sie ohne Empfang nicht zu dem, was gespeichert ist.
+async function saveShell(response) {
+  if (!response.ok) return
+  const cache = await caches.open(SHELL), html = await response.clone().text()
+  for (const [url] of html.matchAll(/\/assets\/[\w.-]+\.(?:js|css)/g)) {
+    if (isFile(await cache.match(url))) continue
+    const file = await fetch(url)
+    if (!isFile(file)) return
+    await cache.put(url, file)
+  }
+  await cache.put('/', response)
+}
 // Seiten: immer die neueste Fassung, bei schlechtem Empfang nach 4 Sekunden die gespeicherte
-async function page(request) {
+async function page(event) {
   const cache = await caches.open(SHELL)
   const saved = await cache.match('/')
-  const fresh = fetch(request).then((r) => { if (r.ok) cache.put('/', r.clone()); return r })
+  const fresh = fetch(event.request)
+  event.waitUntil(fresh.then((r) => r.clone()).then(saveShell).catch(() => undefined))
   if (!saved) return fresh
   return Promise.race([fresh.catch(() => saved), new Promise((ok) => setTimeout(() => ok(saved), 4000))])
 }
@@ -36,8 +52,9 @@ async function page(request) {
 async function asset(request) {
   const cache = await caches.open(SHELL)
   const saved = await cache.match(request)
-  if (saved) return saved
+  if (isFile(saved)) return saved
   const response = await keep(request, await fetch(request))
+  if (!isFile(response)) return new Response('', { status: 404 }) // start.js lädt dann neu
   const old = (await cache.keys()).filter((r) => new URL(r.url).pathname.startsWith('/assets/'))
   await Promise.all(old.slice(0, Math.max(0, old.length - 80)).map((r) => cache.delete(r)))
   return response

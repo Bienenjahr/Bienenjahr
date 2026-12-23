@@ -93,6 +93,7 @@ export function errorText(e: unknown): string {
   const err = (e ?? {}) as { code?: string; message?: string; name?: string }
   if (err.message && MESSAGES[err.message]) return MESSAGES[err.message]
   if (err.code && MESSAGES[err.code]) return MESSAGES[err.code]
+  if (/dynamically imported|importing a module/i.test(err.message ?? '') && navigator.onLine) return 'Es gibt eine neue Version der App. Schließe die App und öffne sie neu.'
   if (/fetch|network|load failed/i.test(`${err.message} ${err.name}`)) return 'Keine Verbindung. Prüfe dein Internet und versuche es erneut.'
   return 'Das hat nicht geklappt. Bitte versuche es noch einmal.'
 }
