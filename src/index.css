@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Nunito Variable", "Nunito", ui-rounded, system-ui, sans-serif;
+  --color-honey-50: #faf7ea;
+  --color-honey-100: #f1e8c8;
+  --color-honey-200: #e5d59f;
+  --color-honey-300: #e6c678;
+  --color-honey-400: #dcb45a;
+  --color-honey-500: #b98d2f;
+  --color-honey-700: #6b5010;
+  --color-ink: #192e0f;
+  --color-ink-soft: #55613f;
+  --color-leaf: #2f6b2a;
+  --color-leaf-soft: #dfecd3;
+  --color-alarm: #b3261e;
+  --color-alarm-soft: #fde4e0;
+}
+
+@layer base {
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-honey-50 text-ink font-sans; margin: 0; }
+  button, select, summary, [type="checkbox"] { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+  .on-dark :focus-visible { outline-color: var(--color-honey-400); }
+  h1, h2, h3, p, dd { hyphens: auto; }
+  h1, h2, h3 { text-wrap: balance; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+}
