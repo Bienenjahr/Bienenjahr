@@ -12,6 +12,8 @@ import { PickMany } from '../components/Toggle'
 import { colonyKind } from '../components/Hive'
 import { Page } from '../components/Layout'
 import { groupByApiary } from './QuickEntry'
+import { LotForm } from './HoneyStore'
+import type { HarvestInfo } from './HoneyStore'
 
 const NO_TYPE = 'Ohne Angabe'
 const sumBy = (list: Harvest[], key: (h: Harvest) => string) => {
@@ -25,6 +27,8 @@ export function Honey() {
   const { me } = useMe()
   const [year, setYear] = useState('')
   const [adding, setAdding] = useState(false)
+  const [store, setStore] = useState<HarvestInfo | null>(null)
+  const fresh = useRef<HarvestInfo | null>(null)
   const state = useLoad(async () => {
     const [colonies, apiaries] = await Promise.all([loadColonies(me.id), loadApiaries(me.id)])
     return { colonies, apiaries, harvests: await loadHarvests(me.id, colonies.map((c) => c.id)) }
@@ -75,7 +79,8 @@ export function Honey() {
           )
         }}
       </Loaded>
-      {adding && state.data && <HarvestMany colonies={active} apiaries={state.data.apiaries} onClose={() => setAdding(false)} onSaved={state.reload} />}
+      {adding && state.data && <HarvestMany colonies={active} apiaries={state.data.apiaries} onClose={() => { setAdding(false); setStore(fresh.current); fresh.current = null }} onSaved={(h) => { fresh.current = h; state.reload() }} />}
+      {store && <LotForm harvest={store} onClose={() => setStore(null)} />}
     </Page>
   )
 }
@@ -98,7 +103,7 @@ export function shareOut(total: number, n: number) {
   return Array.from({ length: n }, (_, i) => (base + (i < rest ? 1 : 0)) / 100)
 }
 
-function HarvestMany({ colonies, apiaries, onClose, onSaved }: { colonies: Colony[]; apiaries: Apiary[]; onClose: () => void; onSaved: () => void }) {
+function HarvestMany({ colonies, apiaries, onClose, onSaved }: { colonies: Colony[]; apiaries: Apiary[]; onClose: () => void; onSaved: (fresh: HarvestInfo) => void }) {
   const { f, set } = useForm({ date: isoDay(), type: '', water: '', total: '' })
   const [mode, setMode] = useState<'gesamt' | 'einzeln'>('gesamt')
   const [picked, setPicked] = useState<string[]>([])
@@ -118,7 +123,7 @@ function HarvestMany({ colonies, apiaries, onClose, onSaved }: { colonies: Colon
     const sum = Math.round(amounts.reduce((n, x) => n + x, 0) * 100) / 100
     const result = await saveOrQueue([{ id: rows[0].id, kind: 'insert', table: 'honey_harvests', rows, label: `Ernte vom ${fmtDate(f.date)}, ${fmtKg(sum)}, ${rows.length === 1 ? chosen[0].name : `${rows.length} Völker`}` }])
     toast(result === 'queued' ? QUEUED : `${fmtKg(sum)} Honig eingetragen`)
-    onSaved()
+    onSaved({ kg: sum, type: f.type.trim(), water: water_content, date: f.date })
   }
   return (
     <FormModal title="Ernte für mehrere Völker" onSave={save} onClose={onClose}>

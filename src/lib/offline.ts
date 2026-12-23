@@ -3,12 +3,14 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { errorText } from './format'
 import { kvAll, kvDelete, kvDeleteAll, kvGet, kvSet } from './store'
 import { supabase } from './supabase'
+import type { SaleArgs } from './honey'
 
 interface Base { id: string; userId: string; at: string; label: string; error?: string }
 export type Op = Base & (
   | { kind: 'inspections'; rows: Record<string, any>[]; adjust: boolean }
-  | { kind: 'insert'; table: 'honey_harvests' | 'reminders' | 'mite_counts' | 'queen_changes' | 'brood_traps' | 'mite_treatments'; rows: Record<string, any>[] }
+  | { kind: 'insert'; table: 'honey_harvests' | 'reminders' | 'mite_counts' | 'queen_changes' | 'brood_traps' | 'mite_treatments' | 'honey_lots'; rows: Record<string, any>[] }
   | { kind: 'update'; table: 'reminders' | 'colonies'; key: string; values: Record<string, any> }
+  | { kind: 'sale'; args: SaleArgs }
   | { kind: 'photo'; bucket: string; path: string; blob: Blob }
 )
 type NewOp = Op extends infer O ? (O extends Op ? Omit<O, 'userId' | 'at' | 'error'> : never) : never
@@ -80,6 +82,7 @@ const check = ({ error }: { error: any }) => { if (error) throw error }
 async function execute(op: NewOp | Op) {
   if (op.kind === 'inspections') check(await supabase.rpc('save_inspections', { _rows: op.rows, _adjust: op.adjust }))
   else if (op.kind === 'insert') check(await supabase.from(op.table).upsert(op.rows, { onConflict: 'id', ignoreDuplicates: true }))
+  else if (op.kind === 'sale') check(await supabase.rpc('sell_honey', op.args))
   else if (op.kind === 'update') check(await supabase.from(op.table).update(op.values).eq('id', op.key))
   else {
     const { error } = await supabase.storage.from(op.bucket).upload(op.path, op.blob, { contentType: 'image/jpeg' })

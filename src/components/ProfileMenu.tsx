@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { LuChartColumn, LuChevronDown, LuLogOut, LuPackage, LuSettings, LuShoppingCart, LuUserRound } from 'react-icons/lu'
+import { LuChartColumn, LuChevronDown, LuLogOut, LuPackage, LuSettings, LuShoppingCart, LuUserRound, LuWarehouse } from 'react-icons/lu'
 import { useAuth, useMe } from '../lib/auth'
 import { useLeave } from '../lib/leave'
 import { usePopover } from '../lib/popover'
@@ -11,8 +11,9 @@ const ITEMS = [
   { to: '/profil', label: 'Mein Profil', icon: LuUserRound },
   { to: '/profil/bestand', label: 'Mein Bestand', icon: LuPackage },
   { to: '/profil/einkauf', label: 'Einkaufsliste', icon: LuShoppingCart },
-  { to: '/profil/einstellungen', label: 'Einstellungen', icon: LuSettings },
+  { to: '/honiglager', label: 'Honiglager', icon: LuWarehouse, beta: true },
   { to: '/statistik', label: 'Statistik', icon: LuChartColumn, beta: true },
+  { to: '/profil/einstellungen', label: 'Einstellungen', icon: LuSettings },
 ]
 const ROW = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left font-bold hover:bg-honey-100'
 

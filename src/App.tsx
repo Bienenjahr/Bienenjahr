@@ -8,6 +8,7 @@ import { AdminModeOff } from './components/AdminMode'
 import { Layout, Page } from './components/Layout'
 import { AuthPage, NewPassword } from './pages/Auth'
 import { Home } from './pages/Home'
+import { HoneyStore } from './pages/HoneyStore'
 import { Honey } from './pages/Honey'
 import { ProfilePage } from './pages/Profile'
 import { Colonies } from './pages/Colonies'
@@ -76,6 +77,7 @@ function Routes() {
     if (section === 'profil') return id === 'einstellungen' ? <Settings /> : <ProfilePage tab={id === 'bestand' || id === 'einkauf' ? id : 'profil'} />
     if (section === 'test' && role !== 'global_admin') return <Pay />
     if (section === 'mitteilungen') return <Notifications />
+    if (section === 'honiglager') return <HoneyStore />
     if (section === 'statistik') return <Statistics />
     if (section === 'erinnerungen') return <Reminders />
     if (section === 'voelker' && id === 'schnelleingabe') return <QuickEntry />

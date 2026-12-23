@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { LuCalendarDays, LuChartColumn, LuChevronRight, LuPencil, LuScale, LuShoppingBasket, LuSiren, LuUsers, LuTriangleAlert } from 'react-icons/lu'
+import { LuCalendarDays, LuChevronRight, LuPencil, LuScale, LuShoppingBasket, LuSiren, LuUsers, LuTriangleAlert } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { q, useLoad } from '../lib/data'
 import { fmtDate, fmtDateTime, isoDay } from '../lib/format'
@@ -12,7 +12,7 @@ import { Link, navigate } from '../lib/router'
 import { supabase } from '../lib/supabase'
 import { loadSystemState } from './SystemState'
 import type { ClubEvent, Colony, FeedOrder, News, SwarmReport } from '../lib/types'
-import { Badge, Button, Card, Empty, Loaded } from '../components/ui'
+import { Button, Card, Empty, Loaded } from '../components/ui'
 import { NewsBody } from '../components/NewsBody'
 import { Bell, Page } from '../components/Layout'
 import { PendingShares } from './Shares'
@@ -41,7 +41,6 @@ export function Home() {
         )}
       </Loaded>
 
-      <Card className="py-1!"><SummaryRow to="/statistik" icon={<LuChartColumn className="size-6" />} title={<>Statistik <Badge tone="hive">Beta</Badge></>} text="Anonyme Zahlen aus der ganzen App" /></Card>
       {isClub && <NewsFeed />}
     </Page>
   )
@@ -124,7 +123,7 @@ function AdminSummary() {
   )
 }
 
-function SummaryRow({ to, icon, title, text, onOpen }: { to: string; icon: ReactNode; title: ReactNode; text: string; onOpen?: () => void }) {
+function SummaryRow({ to, icon, title, text, onOpen }: { to: string; icon: ReactNode; title: string; text: string; onOpen?: () => void }) {
   return (
     <div onClickCapture={onOpen} className="border-b border-honey-200 last:border-0">
       <Link to={to} className="flex min-h-16 items-center gap-3 rounded-xl py-2 hover:bg-honey-50">

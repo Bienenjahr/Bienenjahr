@@ -22,6 +22,8 @@ import { colonyKind, Hive, QueenYear } from '../components/Hive'
 import { ColonyForm, ColonyStatus } from './Colonies'
 import { Access, Author } from './HiveAccess'
 import type { HiveAccess } from './HiveAccess'
+import { LotForm } from './HoneyStore'
+import type { HarvestInfo } from './HoneyStore'
 import { PdfExport } from './PdfExport'
 import { Queen, Varroa } from './HiveHealth'
 import { RemindField, ReminderForm, remindOp } from './Reminders'
@@ -132,7 +134,7 @@ export function ColonyDetail({ id }: { id: string }) {
               </div>
               <Tabs label="Stockkarte" tabs={{ durchsicht: 'Durchsicht', varroa: 'Varroa', koenigin: 'Königin', ernte: 'Honigernte' }} value={tab} onChange={setTab} />
               {tab === 'durchsicht' ? <Inspections colonyId={c.id} colonyName={c.name} ownerId={c.owner_id} canAdjust={editable} onColonyChanged={state.reload} start={start} onStarted={() => setStart(false)} button={c.status !== 'active'} />
-                : tab === 'varroa' ? <Varroa colony={c} /> : tab === 'koenigin' ? <Queen colony={c} onChanged={state.reload} /> : <Harvests colonyId={c.id} />}
+                : tab === 'varroa' ? <Varroa colony={c} /> : tab === 'koenigin' ? <Queen colony={c} onChanged={state.reload} /> : <Harvests colonyId={c.id} mine={c.owner_id === me.id} />}
               {dialog === 'edit' && (
                 <ColonyForm colony={c} split={c.is_split} parents={family} onClose={() => setDialog(null)} onSaved={state.reload} />
               )}
@@ -510,7 +512,7 @@ function InspectionForm({ canAdjust, colonyId, colonyName, ownerId, item, onClos
 }
 
 // ------------------------------------------------------------ Honigernte
-function Harvests({ colonyId }: { colonyId: string }) {
+function Harvests({ colonyId, mine }: { colonyId: string; mine: boolean }) {
   const { add: own, mayEdit } = useContext(Access)
   const state = useLoad(() => cached(`harvests/${colonyId}`,
     () => q<Harvest[]>(supabase.from('honey_harvests').select('*').eq('colony_id', colonyId)
@@ -520,6 +522,8 @@ function Harvests({ colonyId }: { colonyId: string }) {
   const { ops } = useSync()
   const waiting = ops.flatMap((o) => (o.kind === 'insert' && o.table === 'honey_harvests' ? (o.rows as Harvest[]) : [])).filter((h) => h.colony_id === colonyId)
   const [edit, setEdit] = useState<Harvest | 'new' | null>(null)
+  const [store, setStore] = useState<HarvestInfo | null>(null)
+  const fresh = useRef<HarvestInfo | null>(null)
   const { run } = useAction()
   const remove = async (h: Harvest) => {
     if (!(await confirmAction('Ernte löschen?', `Der Eintrag vom ${fmtDate(h.harvested_on)} über ${fmtKg(h.amount_kg)} wird entfernt.`))) return
@@ -564,12 +568,14 @@ function Harvests({ colonyId }: { colonyId: string }) {
           )
         }}
       </Loaded>
-      {edit && <HarvestForm colonyId={colonyId} item={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={state.reload} />}
+      {edit && <HarvestForm colonyId={colonyId} item={edit === 'new' ? null : edit} onClose={() => { setEdit(null); setStore(fresh.current); fresh.current = null }}
+        onSaved={(h) => { if (h && mine) fresh.current = h; state.reload() }} />}
+      {store && <LotForm harvest={store} onClose={() => setStore(null)} />}
     </>
   )
 }
 
-function HarvestForm({ colonyId, item, onClose, onSaved }: { colonyId: string; item: Harvest | null; onClose: () => void; onSaved: () => void }) {
+function HarvestForm({ colonyId, item, onClose, onSaved }: { colonyId: string; item: Harvest | null; onClose: () => void; onSaved: (fresh?: HarvestInfo) => void }) {
   const { f, set } = useForm({
     date: item?.harvested_on ?? isoDay(), amount: numText(item?.amount_kg), type: item?.honey_type ?? '', water: numText(item?.water_content),
     combs: numText(item?.harvested_combs), supers: numText(item?.harvested_supers),
@@ -585,7 +591,7 @@ function HarvestForm({ colonyId, item, onClose, onSaved }: { colonyId: string; i
     if (item) await q(supabase.from('honey_harvests').update(row).eq('id', item.id))
     else result = await saveOrQueue([{ id: draft.current, kind: 'insert', table: 'honey_harvests', rows: [{ id: draft.current, ...row }], label: `Ernte vom ${fmtDate(f.date)}, ${fmtKg(row.amount_kg)}` }])
     toast(result === 'sent' ? 'Ernte gespeichert' : QUEUED)
-    onSaved()
+    onSaved(item ? undefined : { kg: row.amount_kg, type: row.honey_type ?? '', water: row.water_content, date: f.date })
   }
   return (
     <FormModal title={item ? 'Ernte bearbeiten' : 'Ernte eintragen'} onSave={save} onClose={onClose}>

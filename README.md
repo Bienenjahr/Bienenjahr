@@ -134,7 +134,7 @@ eigene Domain, ergänze sie dort bei `img-src` und `connect-src`.
 | Inhalte und Mitglieder verwalten | nein | nein | nein | nein | nein | eigener Verein | alle |
 | Völker anderer Mitglieder | nein | nein | nein | nein | nein | eigener Verein, nur ansehen | bearbeiten |
 | Vereine anlegen, Stufen vergeben, Hilfe moderieren, Impressum und Datenschutz | nein | nein | nein | nein | nein | nein | ja |
-| Bestand, Einkaufsliste, Erinnerungen anderer; Standorte nur, wenn eigens freigegeben | nein | nein | nein | nein | nein | nein | nein |
+| Bestand, Einkaufsliste, Honiglager und Einnahmen, Erinnerungen anderer; Standorte nur, wenn eigens freigegeben | nein | nein | nein | nein | nein | nein | nein |
 
 **Admin-Modus:** Admins und Global Admins nutzen die App zunächst wie normale Mitglieder. Im Profilmenü schalten sie den Admin-Modus ein, erst dann erscheinen
 Verwaltung und Bearbeiten-Knöpfe. Nach dem Schließen der App ist er wieder aus. Er ist eine Hilfe in der Bedienung, kein Zugriffsschutz: Die Rechte hängen in der
@@ -158,11 +158,11 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
 
 ## Gut zu wissen
 
-- **Ohne Empfang** starten App, Völker, Stockkarten und Erinnerungen vom Gerät. Neue Durchsichten, Ernten, Erinnerungen und Fotos warten dort und werden
+- **Ohne Empfang** starten App, Völker, Stockkarten und Erinnerungen vom Gerät. Neue Durchsichten, Ernten, Honigverkäufe, Erinnerungen und Fotos warten dort und werden
   später übertragen. Bearbeiten und Löschen brauchen Empfang. Voraussetzung: Die App war auf dem Gerät schon einmal mit Empfang geöffnet. In `npm run dev` greift der Start ohne Empfang nicht.
 - Vereinsnamen und Kürzel ändert der Global Admin in der App. Der Name der App selbst steht in `src/lib/brand.ts`, `index.html`, `public/manifest.webmanifest` und `public/sw.js`.
 - Stockkarten lassen sich einzeln oder gesammelt als PDF speichern. Das PDF entsteht auf dem Gerät und wird nirgends hochgeladen.
-- Bestand und Einkaufsliste sieht in der App nur das Mitglied selbst, Standorte auch Mitarbeitende, denen es sie freigibt. Wer das Supabase-Projekt verwaltet, hat technisch immer Zugriff auf die Datenbank.
+- Bestand, Einkaufsliste und Honiglager samt Einnahmen sieht in der App nur das Mitglied selbst, Standorte auch Mitarbeitende, denen es sie freigibt. Wer das Supabase-Projekt verwaltet, hat technisch immer Zugriff auf die Datenbank.
 - `feed_order_products` enthält die angebotenen Artikel mit Preis, `feed_order_items` die Mengen der Mitglieder.
 - Datumsfelder zum Ausfüllen zeigt der Browser im Format der Geräteeinstellung. Überall sonst steht TT.MM.JJJJ.
 - Impressum und Datenschutzerklärung füllst du unter Verwaltung, Rechtliches aus. Die Vorlagen sind keine Rechtsberatung. Lass beides vor dem Start prüfen

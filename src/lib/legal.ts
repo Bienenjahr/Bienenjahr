@@ -38,7 +38,7 @@ E-Mail: [E-Mail-Adresse]
 # Welche Daten wir verarbeiten
 Konto: Name, E-Mail-Adresse und Passwort. Das Passwort wird nur verschlüsselt gespeichert.
 Freiwillige Angaben: Profilbild, Bundesland, Mitgliedsnummer und Veterinäramt-Nummer.
-Imkerei: Standorte, Völker, Stockkarten, Erinnerungen, Ernten, Fotos, Bestand und Einkaufsliste.
+Imkerei: Standorte, Völker, Stockkarten, Erinnerungen, Ernten, Fotos, Bestand, Einkaufsliste sowie Honiglager mit Verkäufen und Einnahmen.
 Verein: Zu- und Absagen zu Terminen, Mengen in Sammelbestellungen, vorgeschlagene Links und Schwarmmeldungen mit Ort, Ansprechperson und Telefonnummer.
 Hilfebereich: Fragen, Antworten und Vorschläge.
 Technik: Beim Aufruf der App fallen Verbindungsdaten wie die IP-Adresse an.
@@ -47,7 +47,7 @@ Technik: Beim Aufruf der App fallen Verbindungsdaten wie die IP-Adresse an.
 Wir brauchen diese Daten, um dir die App und die Angebote des Vereins bereitzustellen (Art. 6 Abs. 1 Buchst. b DSGVO). Benachrichtigungen bekommst du nur, wenn du sie einschaltest (Art. 6 Abs. 1 Buchst. a DSGVO). Du kannst sie jederzeit in den Einstellungen abschalten. [Grundlagen rechtlich prüfen]
 
 # Wer deine Daten sieht
-Standorte, Bestand und Einkaufsliste siehst in der App nur du. Völker und Stockkarten können neben dir auch die Admins deines Vereins ansehen. Global Admins können sie auch bearbeiten.
+Standorte, Bestand, Einkaufsliste und Honiglager siehst in der App nur du. Völker und Stockkarten können neben dir auch die Admins deines Vereins ansehen. Global Admins können sie auch bearbeiten.
 Name, Kontaktdaten, Zusagen und Bestellmengen sehen die Admins deines Vereins.
 Verbindest du dein Konto mit einer anderen Person, kann sie deine Völker sehen und die Stockkarten mit ausfüllen, bis einer von euch die Verbindung beendet. Deine Standorte sieht sie nur, wenn du das eigens freigibst. Sie sieht dabei deinen Namen und deine E-Mail-Adresse.
 Schwarmmeldungen samt Ansprechperson und Telefonnummer sehen alle Mitglieder deines Vereins.
