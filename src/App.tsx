@@ -83,7 +83,7 @@ function Routes() {
     if (section === 'hilfe') return id === 'frage' && sub ? <QuestionDetail key={sub} id={sub} /> : <Help />
     if (section === 'verein' && club) return id === 'bestellung' && sub ? <OrderDetail key={sub} id={sub} /> : <Club key={`${club.id}/${id}`} start={id === 'links' || id === 'schwarm' ? id : undefined} />
     if (section === 'verwaltung' && isAdminRole(role) && !adminMode) return <AdminModeOff />
-    if (section === 'verwaltung' && adminMode) return id === 'nachrichten' || ((id === 'rechtliches' || id === 'vereine') && role === 'global_admin') ? <Admin tab={id} /> : id ? <MemberDetail key={id} id={id} /> : <Admin tab="mitglieder" />
+    if (section === 'verwaltung' && adminMode) return id === 'nachrichten' || ((id === 'rechtliches' || id === 'vereine' || id === 'zustand') && role === 'global_admin') ? <Admin tab={id} /> : id ? <MemberDetail key={id} id={id} /> : <Admin tab="mitglieder" />
     return (
       <Page title="Seite nicht gefunden">
         <Empty title="Hier ist nichts" text="Die Seite gibt es nicht, oder du hast keinen Zugriff darauf.">

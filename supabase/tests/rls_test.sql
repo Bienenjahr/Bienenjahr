@@ -140,6 +140,9 @@ select t.eq('offene Erinnerung ist weg','select * from public.reminders where ki
 select t.deny('Art der Erinnerung nicht selbst setzen','insert into public.reminders(title,due_on,kind) values (''x'',current_date,''bee_escape'')');
 select t.deny('fremdes Volk nicht vereinigen','select public.merge_colonies(t.u(2),t.u(1),current_date)');
 select t.deny('nicht in fremdes Volk vereinigen','select public.merge_colonies(t.u(1),t.u(2),current_date)');
+select t.deny('Zustand nur für Global Admins','select public.system_state()');
+select t.deny('Protokoll verborgen','select * from private.runs');
+select t.deny('Protokoll nicht schreiben','select private.backup_done(true,1,null)');
 select t.deny('nicht mit sich selbst vereinigen','select public.merge_colonies(t.u(1),t.u(1),current_date)');
 savepoint v;
 insert into public.colonies(id,name,is_split,parent_colony_id,formation_type,queen_year) values (t.u(8),'Ableger V',true,t.u(1),'kunstschwarm',2026);
@@ -341,6 +344,9 @@ select t.eq('Inhalte von B sind weg, A unberührt','select * from public.events'
 select t.eq('Mitglieder von B behalten ihr Konto als Standard','select * from public.user_roles where user_id in (t.u(7),t.u(8)) and role=''standard'' and club_id is null',2);
 select t.eq('und ihre Völker','select * from public.colonies where owner_id=t.u(8)',1);
 select t.rows('global: fremdes Volk bearbeiten','update public.colonies set name=''z'' where owner_id=t.u(4)',1);
+select t.eq('global: Zustand lesen','select 1 where (public.system_state()->>''accounts'')::int > 0 and jsonb_array_length(public.system_state()->''problems'')=0',1);
+select t.deny('global: Prüflauf nicht selbst auslösen','select public.system_check(true,null)');
+select t.deny('global: kein Passwort für die Sicherung','select private.sicherung_passwort()');
 select t.eq('global: fremde Durchsicht eintragen','select 1 from public.save_inspections(json_build_array(json_build_object(''colony_id'',t.u(2)))::jsonb, false) n where n=1',1);
 select t.rows('global: Foto beim Mitglied ablegen','insert into storage.objects(bucket_id,name) values (''hive-photos'',t.u(4)||''/g.jpg'')',1);
 select t.eq('global: fremde Standorte bleiben privat','select * from public.apiaries',0);

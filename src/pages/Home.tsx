@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { LuCalendarDays, LuChevronRight, LuPencil, LuScale, LuShoppingBasket, LuSiren, LuUsers } from 'react-icons/lu'
+import { LuCalendarDays, LuChevronRight, LuPencil, LuScale, LuShoppingBasket, LuSiren, LuUsers, LuTriangleAlert } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { q, useLoad } from '../lib/data'
 import { fmtDate, fmtDateTime, isoDay } from '../lib/format'
@@ -10,6 +10,7 @@ import { cached, useOnSynced } from '../lib/offline'
 import { clubTab } from '../lib/clubTab'
 import { Link, navigate } from '../lib/router'
 import { supabase } from '../lib/supabase'
+import { loadSystemState } from './SystemState'
 import type { ClubEvent, Colony, FeedOrder, News, SwarmReport } from '../lib/types'
 import { Button, Card, Empty, Loaded } from '../components/ui'
 import { NewsBody } from '../components/NewsBody'
@@ -99,6 +100,7 @@ function ClubSummary() {
 
 function AdminSummary() {
   const { isGlobal, club } = useMe()
+  const health = useLoad(async () => (isGlobal ? (await loadSystemState()).problems : []), [isGlobal])
   const state = useLoad(async () => {
     const [roles, requests, legal] = await Promise.all([
       q<{ role: string; club_id: string | null }[]>(supabase.from('user_roles').select('role, club_id').limit(1000)),
@@ -111,6 +113,7 @@ function AdminSummary() {
   const { all, standard, requests, legalOpen } = state.data
   return (
     <Card className="py-1!">
+      {health.data?.length ? <SummaryRow to="/verwaltung/zustand" icon={<LuTriangleAlert className="size-6 text-alarm" />} title="Bitte die App prüfen" text={health.data.join(' ')} /> : null}
       {isGlobal && legalOpen && <SummaryRow to="/verwaltung/rechtliches" icon={<LuScale className="size-6" />} title="Rechtliche Angaben fehlen" text="Impressum und Datenschutz vor dem Start ausfüllen" />}
       <SummaryRow to="/verwaltung" icon={<LuUsers className="size-6" />} title="Mitglieder verwalten"
         text={requests ? `${requests === 1 ? 'Eine offene Anfrage' : `${requests} offene Anfragen`}` : isGlobal ? `${all >= 1000 ? 'Über 1000' : all} Konten, davon ${standard || 'keins'} ohne Verein` : `${all} im ${club?.name ?? 'Verein'}`} />

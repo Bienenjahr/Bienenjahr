@@ -15,6 +15,7 @@ import { Clubs, memberClub } from './Clubs'
 import { LegalAdmin } from './Legal'
 import { Messages } from './Messages'
 import { ColonyCard } from './Colonies'
+import { SystemState } from './SystemState'
 
 type Member = Profile & { role: Role; club_id: string | null }
 const STATUS = { active: 'Aktiv', blocked: 'Gesperrt' }
@@ -141,14 +142,15 @@ function RoleForm({ member, onClose, onSaved }: { member: Member; onClose: () =>
   )
 }
 
-export function Admin({ tab }: { tab: 'mitglieder' | 'nachrichten' | 'rechtliches' | 'vereine' }) {
+export function Admin({ tab }: { tab: 'mitglieder' | 'nachrichten' | 'rechtliches' | 'vereine' | 'zustand' }) {
   const { isGlobal, clubs, club } = useMe()
   const state = useLoad(loadMembers, [clubs])
   const { f, set } = useForm({ search: '', role: '', status: '', land: '', club: '' })
   useEffect(() => { if (tab === 'mitglieder' && memberClub.current) { set('club')(memberClub.current); memberClub.current = '' } }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
   const [invite, setInvite] = useState(false)
-  const tabs = <Tabs label="Bereich" tabs={{ mitglieder: 'Mitglieder', ...(club ? { nachrichten: 'Nachrichten' } : {}), ...(isGlobal ? { vereine: 'Vereine', rechtliches: 'Rechtliches' } : {}) } as Record<typeof tab, string>} value={tab} onChange={(t) => navigate(t === 'mitglieder' ? '/verwaltung' : `/verwaltung/${t}`)} />
+  const tabs = <Tabs label="Bereich" tabs={{ mitglieder: 'Mitglieder', ...(club ? { nachrichten: 'Nachrichten' } : {}), ...(isGlobal ? { vereine: 'Vereine', rechtliches: 'Rechtliches', zustand: 'Zustand' } : {}) } as Record<typeof tab, string>} value={tab} onChange={(t) => navigate(t === 'mitglieder' ? '/verwaltung' : `/verwaltung/${t}`)} />
   if (tab === 'rechtliches') return <Page title="Verwaltung">{tabs}<LegalAdmin /></Page>
+  if (tab === 'zustand') return <Page title="Verwaltung">{tabs}<SystemState /></Page>
   if (tab === 'vereine') return <Page title="Verwaltung">{tabs}<Clubs /></Page>
   if (tab === 'nachrichten' && club) return <Page title="Verwaltung">{tabs}<Messages /></Page>
   return (
