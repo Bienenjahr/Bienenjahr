@@ -163,6 +163,7 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
 - Vereinsnamen und Kürzel ändert der Global Admin in der App. Der Name der App selbst steht in `src/lib/brand.ts`, `index.html`, `public/manifest.webmanifest` und `public/sw.js`.
 - Stockkarten lassen sich einzeln oder gesammelt als PDF speichern. Das PDF entsteht auf dem Gerät und wird nirgends hochgeladen.
 - Bestand, Einkaufsliste und Honiglager samt Einnahmen sieht in der App nur das Mitglied selbst, Standorte auch Mitarbeitende, denen es sie freigibt. Wer das Supabase-Projekt verwaltet, hat technisch immer Zugriff auf die Datenbank.
+- **Glossar** (Hilfe): Alle Mitglieder schreiben und ergänzen Beiträge, sichtbar für alle Vereine. Jede Fassung liegt zuerst in `glossary_drafts`, frei gibt sie ein Admin aus dem Verein der schreibenden Person (ohne Verein oder als Vertretung ein Global Admin). Bilder liegen im Speicher `glossary` und sind erst nach der Freigabe für andere sichtbar.
 - `feed_order_products` enthält die angebotenen Artikel mit Preis, `feed_order_items` die Mengen der Mitglieder.
 - Datumsfelder zum Ausfüllen zeigt der Browser im Format der Geräteeinstellung. Überall sonst steht TT.MM.JJJJ.
 - Impressum und Datenschutzerklärung füllst du unter Verwaltung, Rechtliches aus. Die Vorlagen sind keine Rechtsberatung. Lass beides vor dem Start prüfen

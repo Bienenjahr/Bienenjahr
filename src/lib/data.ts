@@ -64,7 +64,7 @@ async function shrink(file: File, max: number): Promise<Blob> {
   )
 }
 
-export type Bucket = 'avatars' | 'hive-photos' | 'contact-photos'
+export type Bucket = 'avatars' | 'hive-photos' | 'contact-photos' | 'glossary'
 
 export async function uploadImage(bucket: Bucket, userId: string, file: File, max = 1600) {
   const path = `${userId}/${crypto.randomUUID()}.jpg`

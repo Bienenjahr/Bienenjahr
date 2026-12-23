@@ -10,16 +10,18 @@ import { QUESTION_CATEGORIES, SUGGESTION_STATUS } from '../lib/types'
 import type { Answer, Question, Suggestion } from '../lib/types'
 import { AdminTag, Badge, Button, Card, confirmAction, cx, Empty, FormModal, Loaded, SearchField, Select, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 import { Page } from '../components/Layout'
+import { Glossary } from './Glossary'
 
-type Tab = 'fragen' | 'ideen'
+type Tab = 'fragen' | 'glossar' | 'ideen'
 let lastTab: Tab = 'fragen'
 
-export function Help() {
+export function Help({ start }: { start?: Tab }) {
+  if (start) lastTab = start
   const [tab, setTab] = useState<Tab>(lastTab)
   return (
     <Page title="Hilfe">
-      <Tabs label="Bereich" tabs={{ fragen: 'Fragen', ideen: 'App verbessern' }} value={tab} onChange={(t) => { lastTab = t; setTab(t) }} />
-      {tab === 'fragen' ? <Questions /> : <Suggestions />}
+      <Tabs label="Bereich" tabs={{ fragen: 'Fragen', glossar: 'Glossar', ideen: 'App verbessern' }} value={tab} onChange={(t) => { lastTab = t; setTab(t); if (start) navigate('/hilfe', true) }} />
+      {tab === 'fragen' ? <Questions /> : tab === 'glossar' ? <Glossary /> : <Suggestions />}
     </Page>
   )
 }

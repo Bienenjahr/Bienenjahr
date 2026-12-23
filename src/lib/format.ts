@@ -76,6 +76,7 @@ const MESSAGES: Record<string, string> = {
   HONEY_KG: 'So viel Honig ist in den gewählten Gebinden nicht. Prüfe Anzahl und Glasgröße.',
   HONEY_STOCK: 'So viele Gläser sind nicht mehr im Lager. Prüfe die Anzahl.',
   HONEY_USED: 'Das geht nicht mehr: Von dieser Abfüllung ist schon etwas ausgebucht oder weiterverarbeitet.',
+  GLOSSARY_CHANGED: 'Der Beitrag wurde inzwischen geändert oder schon bearbeitet. Lade die Seite neu und sieh ihn dir noch einmal an.',
   RATE_LIMIT: 'Das waren gerade sehr viele Einträge. Bitte warte eine Weile und versuche es dann erneut.',
   reauthentication_needed: 'Bitte melde dich zur Sicherheit ab und neu an, dann kannst du das Passwort ändern.',
   SELF: 'Das eigene Konto kannst du hier nicht sperren oder löschen.',
