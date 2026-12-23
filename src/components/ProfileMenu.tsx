@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import { LuChartColumn, LuChevronDown, LuLogOut, LuPackage, LuSettings, LuShoppingCart, LuUserRound } from 'react-icons/lu'
 import { useAuth, useMe } from '../lib/auth'
 import { useLeave } from '../lib/leave'
+import { usePopover } from '../lib/popover'
 import { Link, usePath } from '../lib/router'
 import { AdminSwitch } from './AdminMode'
 import { Avatar, Badge, cx } from './ui'
@@ -22,23 +23,8 @@ function ProfileMenu() {
   const { me, canAdmin } = useMe()
   const path = usePath()
   const { busy, leave } = useLeave()
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  useEffect(() => setOpen(false), [path])
-  useEffect(() => {
-    if (!open) return
-    const outside = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('focusin', outside)
-    document.addEventListener('keydown', key)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('focusin', outside)
-      document.removeEventListener('keydown', key)
-    }
-  }, [open])
+  const { open, setOpen, box, button } = usePopover()
+  useEffect(() => setOpen(false), [path, setOpen])
   return (
     <div ref={box} className="relative">
       <button ref={button} type="button" aria-label="Profil und Einstellungen" aria-expanded={open} onClick={() => setOpen(!open)}

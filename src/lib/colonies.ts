@@ -6,9 +6,23 @@ import type { BroodTrap } from './trap'
 import { loadShares } from './shares'
 import type { Apiary, Colony, Harvest, Inspection, MiteCount, MiteTreatment, QueenChange, Reminder } from './types'
 
-/** Erst alle Ableger, dann alle Wirtschaftsvölker, jeweils nach dem Alphabet („Volk 2“ vor „Volk 10“) */
+/** Darstellung der Völker, je Gerät gespeichert. Die Reihenfolge gilt überall, wo Völker aufgelistet werden. */
+export interface ColonyView { compact: boolean; splitsFirst: boolean }
+const VIEW = 'voelkeransicht', ORDER = 'voelkerfolge'
+const stored = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
+let view: ColonyView = { compact: stored(VIEW) === 'kompakt', splitsFirst: stored(ORDER) !== 'wirtschaft' }
+export const colonyView = () => view
+export function saveView(next: ColonyView) {
+  view = next
+  try {
+    localStorage.setItem(VIEW, next.compact ? 'kompakt' : 'kacheln')
+    localStorage.setItem(ORDER, next.splitsFirst ? 'ableger' : 'wirtschaft')
+  } catch { /* gilt dann nur bis zum Neuladen */ }
+}
+
+/** Ableger und Wirtschaftsvölker getrennt, in der gewählten Reihenfolge, jeweils nach dem Alphabet („Volk 2“ vor „Volk 10“) */
 export const sortColonies = <T extends Pick<Colony, 'is_split' | 'name'>>(list: T[]) =>
-  [...list].sort((a, b) => Number(b.is_split) - Number(a.is_split) || a.name.localeCompare(b.name, 'de', { numeric: true }))
+  [...list].sort((a, b) => (Number(b.is_split) - Number(a.is_split)) * (view.splitsFirst ? 1 : -1) || a.name.localeCompare(b.name, 'de', { numeric: true }))
 
 /** Tage, seit denen die Bienenflucht liegt; null, wenn keine eingelegt ist */
 export const escapeDays = (c: Pick<Colony, 'bee_escape' | 'bee_escape_since'>) =>

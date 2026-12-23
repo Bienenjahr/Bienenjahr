@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LuBookOpenCheck, LuDroplets, LuFileText, LuLayoutGrid, LuList, LuListChecks, LuMapPin, LuPlus } from 'react-icons/lu'
+import { LuBookOpenCheck, LuDroplets, LuFileText, LuListChecks, LuMapPin, LuPlus } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { escapeDays, escapeLate, loadApiaries, loadColonies, loadColoniesOf, loadSitesOf, sortColonies } from '../lib/colonies'
 import { useOnSynced, useSync, withPending } from '../lib/offline'
@@ -18,6 +18,7 @@ import { ApiaryManager } from './Apiaries'
 import { groupByApiary } from './QuickEntry'
 import { PdfExport } from './PdfExport'
 import { Page } from '../components/Layout'
+import { useColonyView, ViewMenu } from '../components/ViewMenu'
 import { MiteSpark } from '../components/MiteSpark'
 import { colonyKind, Hive, QueenYear } from '../components/Hive'
 import { Toggle } from '../components/Toggle'
@@ -84,7 +85,6 @@ function ColonyRow({ colony: c, mites }: { colony: Colony; mites?: MitePoint[] }
   )
 }
 
-const VIEW = 'voelkeransicht'
 export function Colonies() {
   const { me, limit } = useMe()
   const [filter, setFilter] = useState<'active' | 'archived'>('active')
@@ -103,8 +103,7 @@ export function Colonies() {
   const loaded = useLoad(() => (own ? loadColonies(me.id) : loadColoniesOf(owner)), [me.id, owner])
   const { ops } = useSync()
   const state = { ...loaded, data: loaded.data && withPending(loaded.data, ops) }
-  const [compact, setCompact] = useState(() => { try { return localStorage.getItem(VIEW) === 'kompakt' } catch { return false } })
-  const change = () => { setCompact(!compact); try { localStorage.setItem(VIEW, compact ? 'kacheln' : 'kompakt') } catch { /* gilt dann nur bis zum Neuladen */ } }
+  const [view, setView] = useColonyView()
   const sites = useLoad(async () => (own ? loadApiaries(me.id) : loadSitesOf(owner)), [me.id, owner])
   const ids = state.data?.map((c) => c.id) ?? []
   const mites = useLoad(() => loadCardMites(owner, ids), [owner, ids.join()])
@@ -134,7 +133,7 @@ export function Colonies() {
       )}
       <div className="flex gap-3">
         <div className="min-w-0 flex-1"><SearchField label="Volk suchen" value={search} onChange={setSearch} /></div>
-        <Button variant="soft" className="px-3!" onClick={change}>{compact ? <LuLayoutGrid className="size-5" /> : <LuList className="size-5" />} {compact ? 'Kacheln' : 'Kompakt'}</Button>
+        <ViewMenu view={view} onChange={setView} />
       </div>
       <Tabs label="Status" tabs={{ active: 'Aktiv', archived: 'Archiviert' }} value={filter} onChange={setFilter} />
       <Loaded state={state} text="Deine Völker werden geladen …">
@@ -146,7 +145,7 @@ export function Colonies() {
                 {groupByApiary(list, sites.data ?? []).map((g, _, all) => (
                   <section key={g.id} className="grid gap-3">
                     {(all.length > 1 || g.id) && <h2 className="flex items-center gap-2 text-xl font-extrabold"><LuMapPin className="size-5 shrink-0 text-honey-500" aria-hidden /> {g.name} ({g.list.length})</h2>}
-                    {compact ? <div className="grid gap-2 md:grid-cols-2">{g.list.map((c) => <ColonyRow key={c.id} colony={c} mites={c.status === 'active' ? mites.data?.[c.id] : undefined} />)}</div>
+                    {view.compact ? <div className="grid gap-2 md:grid-cols-2">{g.list.map((c) => <ColonyRow key={c.id} colony={c} mites={c.status === 'active' ? mites.data?.[c.id] : undefined} />)}</div>
                       : <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-3">{g.list.map((c) => <ColonyCard key={c.id} colony={c} mites={c.status === 'active' ? mites.data?.[c.id] : undefined} />)}</div>}
                   </section>
                 ))}
