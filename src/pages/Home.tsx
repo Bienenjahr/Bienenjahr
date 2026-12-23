@@ -1,16 +1,13 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
-import { LuCalendarDays, LuChevronRight, LuPencil, LuScale, LuShoppingBasket, LuSiren, LuUsers, LuTriangleAlert } from 'react-icons/lu'
+import { LuCalendarDays, LuPencil, LuShoppingBasket, LuSiren, LuUsers } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { q, useLoad } from '../lib/data'
 import { fmtDate, fmtDateTime, isoDay } from '../lib/format'
-import { openBlanks } from '../lib/legal'
 import { loadColonies } from '../lib/colonies'
 import { cached, useOnSynced } from '../lib/offline'
 import { clubTab } from '../lib/clubTab'
 import { Link, navigate } from '../lib/router'
 import { supabase } from '../lib/supabase'
-import { loadSystemState } from './SystemState'
 import type { ClubEvent, Colony, FeedOrder, News, SwarmReport } from '../lib/types'
 import { Button, Card, Empty, Loaded } from '../components/ui'
 import { NewsBody } from '../components/NewsBody'
@@ -18,14 +15,17 @@ import { Bell, Page } from '../components/Layout'
 import { PendingShares } from './Shares'
 import { DueReminders } from './Reminders'
 import { FirstSteps } from './FirstSteps'
+import { AdminTasks, Attention, SummaryRow } from './StartCards'
 
 export function Home() {
-  const { me, isClub, isAdmin } = useMe()
+  const { me, isClub, isAdmin, canAdmin } = useMe()
   const colonies = useLoad(async () => (await loadColonies(me.id)).filter((c: Colony) => c.status === 'active'), [me.id])
   useOnSynced(colonies.reload)
   return (
     <Page logo title={me.full_name ? `Hallo ${me.full_name.split(' ')[0]}` : 'Willkommen'} action={<Bell />}>
       {colonies.data && <FirstSteps colonies={colonies.data.length} />}
+      {canAdmin && <AdminTasks />}
+      {colonies.data && <Attention colonies={colonies.data} />}
       {isClub && <ClubSummary />}
       {isAdmin && <AdminSummary />}
       <PendingShares />
@@ -102,36 +102,14 @@ function ClubSummary() {
 
 function AdminSummary() {
   const { isGlobal, club } = useMe()
-  const health = useLoad(async () => (isGlobal ? (await loadSystemState()).problems : []), [isGlobal])
-  const state = useLoad(async () => {
-    const [roles, requests, legal] = await Promise.all([
-      q<{ role: string; club_id: string | null }[]>(supabase.from('user_roles').select('role, club_id').limit(1000)),
-      q<unknown[]>(supabase.from('access_requests').select('id').limit(100)),
-      q<{ body: string }[]>(supabase.from('legal_pages').select('body')),
-    ])
-    return { legalOpen: legal.some((l) => !l.body.trim() || openBlanks(l.body).length > 0), requests: requests.length, all: roles.length, standard: roles.filter((r) => !r.club_id && r.role !== 'global_admin').length }
-  }, [])
+  const state = useLoad(() => q<{ role: string; club_id: string | null }[]>(supabase.from('user_roles').select('role, club_id').limit(1000)), [])
   if (!state.data) return null
-  const { all, standard, requests, legalOpen } = state.data
+  const all = state.data.length, standard = state.data.filter((r) => !r.club_id && r.role !== 'global_admin').length
   return (
     <Card className="py-1!">
-      {health.data?.length ? <SummaryRow to="/verwaltung/zustand" icon={<LuTriangleAlert className="size-6 text-alarm" />} title="Bitte die App prüfen" text={health.data.join(' ')} /> : null}
-      {isGlobal && legalOpen && <SummaryRow to="/verwaltung/rechtliches" icon={<LuScale className="size-6" />} title="Rechtliche Angaben fehlen" text="Impressum und Datenschutz vor dem Start ausfüllen" />}
       <SummaryRow to="/verwaltung" icon={<LuUsers className="size-6" />} title="Mitglieder verwalten"
-        text={requests ? `${requests === 1 ? 'Eine offene Anfrage' : `${requests} offene Anfragen`}` : isGlobal ? `${all >= 1000 ? 'Über 1000' : all} Konten, davon ${standard || 'keins'} ohne Verein` : `${all} im ${club?.name ?? 'Verein'}`} />
+        text={isGlobal ? `${all >= 1000 ? 'Über 1000' : all} Konten, davon ${standard || 'keins'} ohne Verein` : `${all} im ${club?.name ?? 'Verein'}`} />
     </Card>
-  )
-}
-
-function SummaryRow({ to, icon, title, text, onOpen }: { to: string; icon: ReactNode; title: string; text: string; onOpen?: () => void }) {
-  return (
-    <div onClickCapture={onOpen} className="border-b border-honey-200 last:border-0">
-      <Link to={to} className="flex min-h-16 items-center gap-3 rounded-xl py-2 hover:bg-honey-50">
-        <span className="text-honey-500" aria-hidden>{icon}</span>
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><span className="block text-lg font-extrabold leading-snug">{title}</span><span className="text-ink-soft">{text}</span></span>
-        <LuChevronRight className="size-5 shrink-0 text-ink-soft" aria-hidden />
-      </Link>
-    </div>
   )
 }
 
