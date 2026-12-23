@@ -24,6 +24,7 @@ import type { LegalKey } from './lib/legal'
 import { QuickEntry } from './pages/QuickEntry'
 import { Reminders } from './pages/Reminders'
 import { Pay } from './pages/Pay'
+import { Statistics } from './pages/Statistics'
 import { Help, QuestionDetail } from './pages/Help'
 
 export function App() {
@@ -75,6 +76,7 @@ function Routes() {
     if (section === 'profil') return id === 'einstellungen' ? <Settings /> : <ProfilePage tab={id === 'bestand' || id === 'einkauf' ? id : 'profil'} />
     if (section === 'test' && role !== 'global_admin') return <Pay />
     if (section === 'mitteilungen') return <Notifications />
+    if (section === 'statistik') return <Statistics />
     if (section === 'erinnerungen') return <Reminders />
     if (section === 'voelker' && id === 'schnelleingabe') return <QuickEntry />
     if (section === 'voelker' && id === 'bestandsbuch') return <RecordBook />

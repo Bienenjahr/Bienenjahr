@@ -126,7 +126,7 @@ eigene Domain, ergänze sie dort bei `img-src` und `connect-src`.
 
 |  | Standard | Imker | Imker Plus | Unlimited | Verein | Vereins-Admin | Global Admin |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Start, Profil, Hilfe | ja | ja | ja | ja | ja | ja | ja |
+| Start, Profil, Hilfe, Statistik (anonym) | ja | ja | ja | ja | ja | ja | ja |
 | Aktive Völker | 5 | 30 | 65 | unbegrenzt | 60 | 60 | unbegrenzt |
 | Preis pro Monat (nur Anzeige) | kostenlos | 2 € | 4 € | 20 € | | | |
 | Personen, die die eigenen Stockkarten mit ausfüllen | 1 | 1 | 2 | 5 | 1 | 1 | 5 |

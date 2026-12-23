@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { LuChevronDown, LuLogOut, LuPackage, LuSettings, LuShoppingCart, LuUserRound } from 'react-icons/lu'
+import { LuChartColumn, LuChevronDown, LuLogOut, LuPackage, LuSettings, LuShoppingCart, LuUserRound } from 'react-icons/lu'
 import { useAuth, useMe } from '../lib/auth'
 import { useLeave } from '../lib/leave'
 import { Link, usePath } from '../lib/router'
 import { AdminSwitch } from './AdminMode'
-import { Avatar, cx } from './ui'
+import { Avatar, Badge, cx } from './ui'
 
 const ITEMS = [
   { to: '/profil', label: 'Mein Profil', icon: LuUserRound },
   { to: '/profil/bestand', label: 'Mein Bestand', icon: LuPackage },
   { to: '/profil/einkauf', label: 'Einkaufsliste', icon: LuShoppingCart },
   { to: '/profil/einstellungen', label: 'Einstellungen', icon: LuSettings },
+  { to: '/statistik', label: 'Statistik', icon: LuChartColumn, beta: true },
 ]
 const ROW = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left font-bold hover:bg-honey-100'
 
@@ -54,9 +55,9 @@ function ProfileMenu() {
           <p className="border-b border-honey-200 px-3 pb-2 pt-1 text-sm text-ink-soft [overflow-wrap:anywhere]">{me.full_name && <b className="block text-base text-ink">{me.full_name}</b>}{me.email}</p>
           <ul className="pt-1">
             <li onClick={() => setOpen(false)}><AdminSwitch className={ROW} /></li>
-            {ITEMS.map(({ to, label, icon: Icon }) => (
+            {ITEMS.map(({ to, label, icon: Icon, beta }) => (
               <li key={to} onClick={() => setOpen(false)}>
-                <Link to={to} current={path === to} className={cx(ROW, path === to && 'bg-honey-100')}><Icon className="size-5 shrink-0" aria-hidden /> {label}</Link>
+                <Link to={to} current={path === to} className={cx(ROW, path === to && 'bg-honey-100')}><Icon className="size-5 shrink-0" aria-hidden /> {label}{beta && <Badge tone="hive">Beta</Badge>}</Link>
               </li>
             ))}
             <li className="mt-1 border-t border-honey-200 pt-1">
