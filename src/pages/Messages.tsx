@@ -15,8 +15,8 @@ const expired = (n: News) => Boolean(n.valid_until && n.valid_until < isoDay())
 
 interface Reach { members: number; agreed: number }
 
-/** Verwaltung: Nachrichten für die Startseite der Vereinsmitglieder */
-export function Messages() {
+/** Verwaltung und Vereinsbereich: Nachrichten für die Startseite der Vereinsmitglieder */
+export function Messages({ inClub = false }: { inClub?: boolean }) {
   const { club } = useMe()
   const [limit, setLimit] = useState(20)
   const [edit, setEdit] = useState<News | 'new' | null>(null)
@@ -41,7 +41,7 @@ export function Messages() {
   }
   return (
     <>
-      <ClubSwitch />
+      {!inClub && <ClubSwitch />}
       <Card className="flex flex-wrap items-center gap-4">
         <LuBellRing className="size-8 shrink-0 text-honey-500" aria-hidden />
         <p className="min-w-0 flex-1 basis-52">

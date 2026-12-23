@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { LuCheck, LuChevronDown, LuCircleHelp, LuMapPin, LuX } from 'react-icons/lu'
+import { LuCheck, LuChevronDown, LuCircleHelp, LuDownload, LuFileText, LuMapPin, LuShare2, LuX } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { q, useLoad } from '../lib/data'
 import { fmtDate, isoDay } from '../lib/format'
+import { canShare, saveFile, shareFile } from '../lib/saveFile'
 import { supabase } from '../lib/supabase'
 import type { ClubEvent, Rsvp } from '../lib/types'
 import { firstOfMonth, MonthCalendar, monthRange } from '../components/MonthCalendar'
-import { Badge, Card, cx, Empty, Loaded } from '../components/ui'
+import { Badge, Button, Card, cx, Empty, Loaded, useAction } from '../components/ui'
 
 interface Answers { yes: string[]; no: string[]; open: string[] }
 const byName = (a: string, b: string) => a.localeCompare(b, 'de')
@@ -73,6 +74,16 @@ export function RsvpOverview() {
 }
 
 function EventAnswers({ event: e, yes, no, open }: { event: ClubEvent } & Answers) {
+  const { club } = useMe()
+  const { busy, run } = useAction()
+  const [file, setFile] = useState<{ name: string; blob: Blob } | null>(null)
+  const make = () => run(async () => {
+    const { buildRsvpPdf } = await import('../lib/rsvpPdf')
+    const bytes = await buildRsvpPdf({ event: e, club: club!.name, yes, no, open })
+    const made = { name: `Teilnehmerliste_${e.event_date.replaceAll('-', '_')}.pdf`, blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }) }
+    setFile(made)
+    if (!canShare(made.name, made.blob)) await saveFile(made.name, made.blob)
+  })
   const groups = [
     { key: 'ja', label: 'Zugesagt', names: yes, icon: LuCheck, look: 'bg-leaf-soft text-leaf' },
     { key: 'nein', label: 'Abgesagt', names: no, icon: LuX, look: 'bg-alarm-soft text-alarm' },
@@ -104,6 +115,8 @@ function EventAnswers({ event: e, yes, no, open }: { event: ClubEvent } & Answer
           ))}
         </div>
       </details>
+      <Button variant="soft" className="mt-2" busy={busy} onClick={make}><LuFileText className="size-5" /> Teilnehmerliste als PDF</Button>
+      {file && canShare(file.name, file.blob) && <div className="mt-2 flex flex-wrap gap-2"><Button onClick={() => run(() => shareFile(file.name, file.blob))}><LuShare2 className="size-5" /> PDF teilen</Button><Button variant="soft" onClick={() => run(async () => saveFile(file.name, file.blob))}><LuDownload className="size-5" /> PDF speichern</Button></div>}
     </Card>
   )
 }

@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { LuBellPlus, LuCloudUpload, LuArchive, LuArchiveRestore, LuArrowUp, LuChevronDown, LuClock, LuFileText, LuMinus, LuPencil, LuPlus, LuTrash2, LuX } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
@@ -46,6 +46,7 @@ export function ColonyDetail({ id }: { id: string }) {
   useOnSynced(state.reload)
   const [dialog, setDialog] = useState<'edit' | 'archive' | 'pdf' | 'remind' | null>(null)
   const [tab, setTab] = useState<'durchsicht' | 'varroa' | 'koenigin' | 'ernte'>('durchsicht')
+  const [start, setStart] = useState(false)
   const { run } = useAction()
   const { ops } = useSync()
   const colony = state.data?.colony
@@ -92,6 +93,7 @@ export function ColonyDetail({ id }: { id: string }) {
             <Access.Provider value={access}>
               {share && <p className="rounded-xl bg-honey-100 p-3 font-bold">Volk von {shareName(share)}. Du füllst die Stockkarte mit aus. Grunddaten wie Name, Zargen und Standort ändert nur der Besitzer.</p>}
               {!own && !share && <p className="rounded-xl bg-honey-100 p-3 font-bold">Volk eines anderen Mitglieds. {editable ? 'Als Global Admin kannst du es bearbeiten.' : 'Du kannst es nur ansehen.'}</p>}
+              {access.add && c.status === 'active' && <Button full onClick={() => { setTab('durchsicht'); setStart(true) }}><LuPlus className="size-5" /> Durchsicht eintragen</Button>}
               <section className={cx('min-w-0 overflow-hidden rounded-2xl ring-2', colonyKind(c).tile)}>
                 <p className={cx('px-4 py-2 text-lg font-extrabold sm:px-5', colonyKind(c).band)}>{colonyKind(c).label}</p>
                 <div className="p-4 sm:p-5">
@@ -129,7 +131,7 @@ export function ColonyDetail({ id }: { id: string }) {
                 )}
               </div>
               <Tabs label="Stockkarte" tabs={{ durchsicht: 'Durchsicht', varroa: 'Varroa', koenigin: 'Königin', ernte: 'Honigernte' }} value={tab} onChange={setTab} />
-              {tab === 'durchsicht' ? <Inspections colonyId={c.id} colonyName={c.name} ownerId={c.owner_id} canAdjust={editable} onColonyChanged={state.reload} />
+              {tab === 'durchsicht' ? <Inspections colonyId={c.id} colonyName={c.name} ownerId={c.owner_id} canAdjust={editable} onColonyChanged={state.reload} start={start} onStarted={() => setStart(false)} button={c.status !== 'active'} />
                 : tab === 'varroa' ? <Varroa colony={c} /> : tab === 'koenigin' ? <Queen colony={c} onChanged={state.reload} /> : <Harvests colonyId={c.id} />}
               {dialog === 'edit' && (
                 <ColonyForm colony={c} split={c.is_split} parents={family} onClose={() => setDialog(null)} onSaved={state.reload} />
@@ -261,7 +263,7 @@ const NOTHING = {
   comb_occupancy: null, swarm_mood: null, varroa_per_day: null, varroa_treatment: null, actions: null, notes: null, photos: [] as string[], changes: [] as HiveChange[],
 }
 
-function Inspections({ colonyId, colonyName, ownerId, canAdjust, onColonyChanged }: { colonyId: string; colonyName: string; ownerId: string; canAdjust: boolean; onColonyChanged: () => void }) {
+function Inspections({ colonyId, colonyName, ownerId, canAdjust, onColonyChanged, start, onStarted, button }: { colonyId: string; colonyName: string; ownerId: string; canAdjust: boolean; onColonyChanged: () => void; start: boolean; onStarted: () => void; button: boolean }) {
   const { add: own, mayEdit } = useContext(Access)
   const [limit, setLimit] = useState(15)
   const state = useLoad(() => cached(`inspections/${colonyId}/${limit}`,
@@ -272,6 +274,8 @@ function Inspections({ colonyId, colonyName, ownerId, canAdjust, onColonyChanged
   const { ops } = useSync()
   const waiting = ops.flatMap((o) => (o.kind === 'inspections' ? (o.rows as Inspection[]) : [])).filter((i) => i.colony_id === colonyId).map((i) => ({ ...NOTHING, ...i }))
   const [edit, setEdit] = useState<Inspection | 'new' | null>(null)
+  // Der Knopf dafür steht ganz oben auf der Seite, gleich unter dem Namen
+  useEffect(() => { if (start) { setEdit('new'); onStarted() } }, [start]) // eslint-disable-line react-hooks/exhaustive-deps
   const { run } = useAction()
   const remove = async (i: Inspection) => {
     if (!(await confirmAction('Durchsicht löschen?', `Der Eintrag vom ${fmtDate(i.inspected_on)} wird mit allen Fotos entfernt.`))) return
@@ -283,7 +287,7 @@ function Inspections({ colonyId, colonyName, ownerId, canAdjust, onColonyChanged
   }
   return (
     <>
-      {own && <Button full onClick={() => setEdit('new')}><LuPlus className="size-5" /> Durchsicht eintragen</Button>}
+      {own && button && <Button full onClick={() => setEdit('new')}><LuPlus className="size-5" /> Durchsicht eintragen</Button>}
       <Loaded state={state} text="Durchsichten werden geladen …">
         {(saved) => { const list = [...waiting.filter((w) => !saved.some((x) => x.id === w.id)), ...saved]; return list.length ? (
           <ol className="grid gap-4">

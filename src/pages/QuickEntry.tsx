@@ -4,11 +4,11 @@ import { useMe } from '../lib/auth'
 import { loadApiaries, loadColonies, loadColoniesOf, loadSitesOf, sortColonies } from '../lib/colonies'
 import { useLoad } from '../lib/data'
 import { isoDay, orNull, parseNum, UserError } from '../lib/format'
-import { QUEUED, saveOrQueue } from '../lib/offline'
+import { QUEUED, saveOrQueue, useSync, withPending } from '../lib/offline'
 import { navigate } from '../lib/router'
 import { viewing } from '../lib/shares'
-import { ACIDS, STRENGTH } from '../lib/types'
-import type { Acid, Apiary, Colony } from '../lib/types'
+import { ACIDS, INSERTS, SINCE, STRENGTH } from '../lib/types'
+import type { Acid, Apiary, Colony, Insert } from '../lib/types'
 import { Button, Card, Check, cx, Empty, ErrorBox, Loaded, Select, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 import { PickMany, Toggle } from '../components/Toggle'
 import { colonyKind } from '../components/Hive'
@@ -24,6 +24,7 @@ const EMPTY: Quick = { queen: false, eggs: false, brood: false, strength: '', fo
 export function QuickEntry() {
   const { me } = useMe()
   const other = viewing.current
+  const { ops } = useSync()
   const state = useLoad(async () => {
     const [colonies, apiaries] = await (other ? Promise.all([loadColoniesOf(other), loadSitesOf(other)]) : Promise.all([loadColonies(me.id), loadApiaries(me.id)]))
     return { colonies: colonies.filter((c) => c.status === 'active'), apiaries, own: !other }
@@ -31,7 +32,7 @@ export function QuickEntry() {
   return (
     <Page title="Schnelleingabe" back={{ to: '/voelker', label: 'Völker' }}>
       <Loaded state={state} text="Deine Völker werden geladen …">
-        {(d) => d.colonies.length ? <QuickForm {...d} /> : <Empty title="Noch keine Völker" text="Lege zuerst ein Volk an, dann kannst du mehrere auf einmal eintragen." />}
+        {(d) => d.colonies.length ? <QuickForm {...d} colonies={withPending(d.colonies, ops)} /> : <Empty title="Noch keine Völker" text="Lege zuerst ein Volk an, dann kannst du mehrere auf einmal eintragen." />}
       </Loaded>
     </Page>
   )
@@ -57,6 +58,7 @@ function QuickForm({ colonies, apiaries, own }: { colonies: Colony[]; apiaries: 
   const [changes, setChanges] = useState<ChangeRow[]>([])
   const [adjust, setAdjust] = useState(true)
   const { busy, error, run } = useAction()
+  const [inserts, setInserts] = useState<Record<Insert, string>>({ queen_excluder: '', bee_escape: '' })
   const patch = (id: string, part: Partial<Quick>) => setEach((old) => ({ ...old, [id]: { ...(old[id] ?? EMPTY), ...part } }))
   const chosen = sortColonies(colonies.filter((c) => picked.includes(c.id)))
 
@@ -66,10 +68,13 @@ function QuickForm({ colonies, apiaries, own }: { colonies: Colony[]; apiaries: 
       if (!chosen.length) throw new UserError('Wähle mindestens ein Volk aus.')
       const shared = readChanges(changes)
       const dose = acid ? readTreatment({ ...treatment.f, from: f.date }) : null
+      const moves = own ? (Object.keys(INSERTS) as Insert[]).filter((k) => inserts[k]).map((k) => ({ key: k, on: inserts[k] === 'in' })) : []
+      // Steht auch auf der Stockkarte, damit man später sieht, wann eingelegt und herausgenommen wurde
+      const actions = [f.actions.trim(), ...moves.map((m) => `${INSERTS[m.key]} ${m.on ? 'eingelegt' : 'herausgenommen'}`)].filter(Boolean).join(', ')
       const rows = chosen.map((c) => {
         const x = each[c.id] ?? EMPTY
         return {
-          id: idFor(`d${c.id}`), colony_id: c.id, inspected_on: f.date, weather: orNull(f.weather), actions: orNull(f.actions),
+          id: idFor(`d${c.id}`), colony_id: c.id, inspected_on: f.date, weather: orNull(f.weather), actions: orNull(actions),
           changes: shared, queen_seen: x.queen, eggs_seen: x.eggs, brood_seen: x.brood, colony_strength: orNull(x.strength),
           food_stores_kg: parseNum(x.food, `Futtervorrat bei ${c.name}`, { max: 200 }), notes: orNull(x.notes),
         }
@@ -77,6 +82,9 @@ function QuickForm({ colonies, apiaries, own }: { colonies: Colony[]; apiaries: 
       const names = chosen.map((c) => c.name).join(', ')
       const result = await saveOrQueue([
         { id: idFor('durchsichten'), kind: 'inspections', rows, adjust: own && adjust, label: rows.length === 1 ? `Durchsicht ${names}` : `Durchsicht für ${rows.length} Völker` },
+        ...moves.flatMap((m) => chosen.filter((c) => Boolean(c[m.key]) !== m.on).map((c) => ({
+          id: idFor(`${m.key}${c.id}`), kind: 'update' as const, table: 'colonies' as const, key: c.id, values: { [m.key]: m.on, [SINCE[m.key]]: m.on ? f.date : null }, label: `${INSERTS[m.key]} ${m.on ? 'eingelegt' : 'entfernt'}, ${c.name}`,
+        }))),
         ...(dose ? [{ id: idFor('behandlung'), kind: 'insert' as const, table: 'mite_treatments' as const, rows: chosen.map((c) => ({ id: idFor(`b${c.id}`), colony_id: c.id, kind: acid, ...dose })), label: `Behandlung für ${chosen.length === 1 ? names : `${chosen.length} Völker`}` }] : []),
         ...(f.days ? [remindOp(f.days, chosen.length === 1 ? f.remind : `${f.remind}: ${names}`.slice(0, 200), f.date, chosen.length === 1 ? chosen[0].id : null)] : []),
       ])
@@ -98,6 +106,11 @@ function QuickForm({ colonies, apiaries, own }: { colonies: Colony[]; apiaries: 
           <TextField label="Wetter" placeholder="z. B. sonnig, 18 °C" value={f.weather} onChange={set('weather')} />
           <TextField label="Maßnahmen" maxLength={5000} value={f.actions} onChange={set('actions')} />
         </div>
+        {own && (
+          <div className="grid grid-cols-2 gap-4">
+            {(Object.keys(INSERTS) as Insert[]).map((k) => <Select key={k} label={INSERTS[k]} options={{ in: 'Einlegen', out: 'Herausnehmen' }} empty="Unverändert" value={inserts[k]} onChange={(v) => setInserts({ ...inserts, [k]: v })} />)}
+          </div>
+        )}
         <Select label="Varroa-Behandlung" options={Object.fromEntries(Object.entries(ACIDS).map(([k, a]) => [k, a.name]))} empty="Keine" value={acid} onChange={(v) => { setAcid(v as Acid | ''); treatment.setF((old) => ({ ...old, product: '', other: '', method: '' })) }} />
         {acid && <div className="grid gap-4 rounded-2xl p-3 ring-1 ring-honey-300"><TreatmentFields kind={acid} f={treatment.f} set={treatment.set} start={false} /></div>}
         <ChangeRows rows={changes} setRows={setChanges} />

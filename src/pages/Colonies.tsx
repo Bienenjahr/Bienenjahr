@@ -4,7 +4,7 @@ import { useMe } from '../lib/auth'
 import { escapeDays, escapeLate, loadApiaries, loadColonies, loadColoniesOf, loadSitesOf, sortColonies } from '../lib/colonies'
 import { useOnSynced, useSync, withPending } from '../lib/offline'
 import { q, useLoad } from '../lib/data'
-import { fmtDate, isoDay, numText, parseNum, requireNum } from '../lib/format'
+import { ago, fmtDate, isoDay, numText, parseNum, requireNum } from '../lib/format'
 import { Link, navigate } from '../lib/router'
 import { shareName, useShares, viewing } from '../lib/shares'
 import { supabase } from '../lib/supabase'
@@ -71,11 +71,12 @@ function ColonyRow({ colony: c, mites }: { colony: Colony; mites?: MitePoint[] }
   const kind = colonyKind(c), last = mites?.[mites.length - 1], verdict = last ? judge(last, c) : null
   return (
     <Link to={`/voelker/${c.id}`} className={cx('flex min-h-14 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl px-3 py-1.5 ring-2 ring-inset hover:ring-ink', kind.tile)}>
-      <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="block font-extrabold leading-tight">{c.name}</span>
         <span className="block text-sm text-ink-soft">{kind.label}, {c.boxes} {c.boxes === 1 ? 'Zarge' : 'Zargen'}{c.honey_supers > 0 && `, ${c.honey_supers} ${c.honey_supers === 1 ? 'Honigraum' : 'Honigräume'}`}</span>
       </span>
-      <span className="flex flex-wrap gap-1 empty:hidden">
+      {c.status === 'active' && <span className="shrink-0 text-right text-sm leading-tight"><span className="block text-ink-soft">Durchsicht</span><b>{c.last_inspection_on ? ago(c.last_inspection_on) : 'noch keine'}</b></span>}
+      <span className="flex w-full flex-wrap gap-1 empty:hidden">
         <InsertBadges colony={c} />
         {verdict && verdict.tone !== 'green' && <Badge tone={verdict.tone === 'red' ? 'alarm' : 'hive'}>Varroa {verdict.label.toLowerCase()}</Badge>}
       </span>

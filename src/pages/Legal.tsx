@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ChangeEvent } from 'react'
 import { LuPencil } from 'react-icons/lu'
 import { useLoad, q } from '../lib/data'
 import { fmtDate } from '../lib/format'
@@ -44,13 +45,14 @@ export function LegalLinks({ className = '' }: { className?: string }) {
   )
 }
 
-/** Hinweis vor dem Anlegen eines Kontos. Öffnet den Text im Dialog, damit Eingaben erhalten bleiben. */
-export function PrivacyNotice() {
+/** Pflichthaken vor dem Anlegen eines Kontos. Öffnet den Text im Dialog, damit Eingaben erhalten bleiben. */
+export function PrivacyConsent({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="rounded-xl bg-honey-100 p-3">
-      Wie wir mit deinen Daten umgehen, steht in der{' '}
-      <button type="button" onClick={() => setOpen(true)} className="font-bold underline decoration-honey-500 decoration-2 underline-offset-4">Datenschutzerklärung</button>.
+    <div className="flex items-start gap-3 rounded-xl bg-honey-100 p-3">
+      <input id="datenschutz" type="checkbox" required checked={checked} onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-honey-500" />
+      <p><label htmlFor="datenschutz" className="cursor-pointer">Ich habe die</label>{' '}
+      <button type="button" onClick={() => setOpen(true)} className="font-bold underline decoration-honey-500 decoration-2 underline-offset-4">Datenschutzerklärung</button>{' '}<label htmlFor="datenschutz" className="cursor-pointer">gelesen und bin damit einverstanden.</label></p>
       {open && <Modal title={LEGAL.datenschutz} onClose={() => setOpen(false)}><LegalText page="datenschutz" /></Modal>}
     </div>
   )

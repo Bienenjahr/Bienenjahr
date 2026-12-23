@@ -49,7 +49,7 @@ function Notifications() {
       <h3 className="text-lg font-extrabold">Worüber möchtest du benachrichtigt werden?</h3>
       <p className="mb-2 text-ink-soft">Du bekommst nur, was du hier einschaltest. Deine Zustimmung kannst du jederzeit zurücknehmen. Erinnerungen, die du selbst anlegst, meldet die App immer.</p>
       {isClub && <Check label="Nachrichten aus dem Verein" checked={me.notify_news} onChange={toggle('notify_news')} />}
-      {isClub && <Check label="Neue Termine" checked={me.notify_events} onChange={toggle('notify_events')} />}
+      {isClub && <Check label="Termine: neue und Erinnerung am Tag vorher" checked={me.notify_events} onChange={toggle('notify_events')} />}
       {isClub && <Check label="Schwarmmeldungen" checked={me.notify_swarms} onChange={toggle('notify_swarms')} />}
       {isClub && <Check label="Sammelbestellungen" checked={me.notify_feed_orders} onChange={toggle('notify_feed_orders')} />}
       <Check label="Antworten auf meine Fragen" checked={me.notify_answers} onChange={toggle('notify_answers')} />

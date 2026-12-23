@@ -4,6 +4,7 @@ import { LuArrowLeft, LuBell, LuBoxes, LuCalendarDays, LuCircleHelp, LuHouse, Lu
 import { TIERS } from '../lib/types'
 import { useMe } from '../lib/auth'
 import { AdminBar } from './AdminMode'
+import { UpdateBar } from './UpdateBar'
 import { APP_NAME, LOGO_URL } from '../lib/brand'
 import { q } from '../lib/data'
 import { REFRESH } from '../lib/push'
@@ -113,7 +114,7 @@ export function Page({ title, logo, back, action, children }: { title: string; l
           <div className="-mr-1.5 flex shrink-0 items-center">{logo && action}<ProfileCorner /></div>
         </div>
       </header>
-      <AdminBar />
+      <UpdateBar /><AdminBar />
       <SyncBar />
       <main className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-5 px-4 pb-32 pt-5 md:px-8 md:pb-12">{children}</main>
     </>

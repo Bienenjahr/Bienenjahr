@@ -15,6 +15,11 @@ export function fmtDateTime(value: string) {
   const d = new Date(value)
   return `${fmtDate(value)}, ${pad(d.getHours())}:${pad(d.getMinutes())} Uhr`
 }
+/** „heute“, „gestern“, „vor 12 Tagen“; was länger her ist, mit Datum */
+export function ago(iso: string) {
+  const days = Math.round((Date.parse(isoDay()) - Date.parse(iso)) / 864e5)
+  return days <= 0 ? 'heute' : days === 1 ? 'gestern' : days < 100 ? `vor ${days} Tagen` : `am ${fmtDate(iso)}`
+}
 /** Zeitstempel für <input type="datetime-local"> */
 export function toLocalInput(value: string) {
   const d = new Date(value)

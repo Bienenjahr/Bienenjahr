@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LuCheck, LuMail, LuMapPin, LuPencil, LuPhone, LuPlus, LuTrash2, LuX } from 'react-icons/lu'
+import { LuCheck, LuCopy, LuMail, LuMapPin, LuPencil, LuPhone, LuPlus, LuTrash2, LuX } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { q, removeImages, uploadImage, useLoad } from '../lib/data'
 import { fmtDate, fmtDateTime, isoDay, orNull, requireNum, toLocalInput, numText, UserError } from '../lib/format'
@@ -15,21 +15,25 @@ import { Page } from '../components/Layout'
 import { RsvpOverview } from './RsvpOverview'
 import { Swarms } from './Swarms'
 import { Links } from './Links'
+import { Messages } from './Messages'
 import { notifyMembers } from '../lib/notify'
 
 
 export function Club({ start }: { start?: ClubTab }) {
-  const { club } = useMe()
-  const [tab, setTab] = useState(start ?? clubTab.current)
+  const { club, clubAdmin } = useMe()
+  const [picked, setTab] = useState(start ?? clubTab.current)
+  const tab = picked === 'nachrichten' && !clubAdmin ? 'termine' : picked
+  const tabs = { termine: 'Termine', schwarm: 'Schwarm', ...(clubAdmin ? { nachrichten: 'Nachrichten' } : {}), bestellungen: 'Sammelbestellung', kontakte: 'Kontakte', links: 'Links' } as Record<ClubTab, string>
   return (
     <Page title={club!.name}>
       <ClubSwitch />
-      <Tabs label="Bereich" tabs={{ termine: 'Termine', schwarm: 'Schwarm', bestellungen: 'Sammelbestellung', kontakte: 'Kontakte', links: 'Links' }} value={tab} onChange={(t) => { clubTab.current = t; setTab(t) }} />
+      <Tabs label="Bereich" tabs={tabs} value={tab} onChange={(t) => { clubTab.current = t; setTab(t) }} />
       {tab === 'termine' && <Events />}
       {tab === 'schwarm' && <Swarms />}
       {tab === 'bestellungen' && <Orders />}
       {tab === 'kontakte' && <Contacts />}
       {tab === 'links' && <Links />}
+      {tab === 'nachrichten' && <Messages inClub />}
     </Page>
   )
 }
@@ -52,6 +56,7 @@ function EventList({ view }: { view: 'monat' | 'liste' }) {
   const [month, setMonth] = useState(() => firstOfMonth(new Date()))
   const [day, setDay] = useState<string | null>(null)
   const [edit, setEdit] = useState<ClubEvent | 'new' | null>(null)
+  const [copy, setCopy] = useState<ClubEvent | null>(null)
   const [past, setPast] = useState(false)
   const today = isoDay()
   const { from, until } = monthRange(month)
@@ -67,7 +72,7 @@ function EventList({ view }: { view: 'monat' | 'liste' }) {
 
   const list = (data: { events: ClubEvent[]; mine: Map<string, Rsvp['status']> }, events: ClubEvent[]) => (
     <div className="grid gap-3">
-      {events.map((e) => <EventCard key={e.id} event={e} mine={data.mine.get(e.id)} onEdit={() => setEdit(e)} onChanged={state.reload} />)}
+      {events.map((e) => <EventCard key={e.id} event={e} mine={data.mine.get(e.id)} onEdit={() => setEdit(e)} onCopy={() => setCopy(e)} onChanged={state.reload} />)}
     </div>
   )
   return (
@@ -89,11 +94,12 @@ function EventList({ view }: { view: 'monat' | 'liste' }) {
       </Loaded>
       {view === 'liste' && <Button variant="soft" onClick={() => setPast(!past)}>{past ? 'Kommende Termine zeigen' : 'Vergangene Termine zeigen'}</Button>}
       {edit && <EventForm item={edit === 'new' ? null : edit} day={day} onClose={() => setEdit(null)} onSaved={state.reload} />}
+      {copy && <EventForm item={null} from={copy} day={null} onClose={() => setCopy(null)} onSaved={state.reload} />}
     </>
   )
 }
 
-function EventCard({ event: e, mine, onEdit, onChanged }: { event: ClubEvent; mine?: Rsvp['status']; onEdit: () => void; onChanged: () => void }) {
+function EventCard({ event: e, mine, onEdit, onCopy, onChanged }: { event: ClubEvent; mine?: Rsvp['status']; onEdit: () => void; onCopy: () => void; onChanged: () => void }) {
   const { me, clubAdmin } = useMe()
   const [showList, setShowList] = useState(false)
   const { busy, run } = useAction()
@@ -116,6 +122,7 @@ function EventCard({ event: e, mine, onEdit, onChanged }: { event: ClubEvent; mi
         </div>
         {clubAdmin && (
           <div className="-mr-2 -mt-2 flex">
+            <Button variant="ghost" className="px-0!" label="Kopieren" onClick={onCopy}><LuCopy className="size-5" /></Button>
             <Button variant="ghost" className="px-0!" label="Bearbeiten" onClick={onEdit}><LuPencil className="size-5" /></Button>
             <Button variant="ghost" className="px-0!" label="Löschen" onClick={remove}><LuTrash2 className="size-5" /></Button>
           </div>
@@ -164,11 +171,12 @@ function RsvpList({ event, onClose }: { event: ClubEvent; onClose: () => void })
   )
 }
 
-function EventForm({ item, day, onClose, onSaved }: { item: ClubEvent | null; day: string | null; onClose: () => void; onSaved: () => void }) {
+function EventForm({ item, from, day, onClose, onSaved }: { item: ClubEvent | null; from?: ClubEvent; day: string | null; onClose: () => void; onSaved: () => void }) {
   const { club } = useMe()
+  const base = item ?? from // beim Kopieren bleibt nur das Datum leer
   const { f, set } = useForm({
-    title: item?.title ?? '', date: item?.event_date ?? day ?? isoDay(), time: item?.event_time?.slice(0, 5) ?? '',
-    location: item?.location ?? '', text: item?.description ?? '', notify: false,
+    title: base?.title ?? '', date: from ? '' : item?.event_date ?? day ?? isoDay(), time: base?.event_time?.slice(0, 5) ?? '',
+    location: base?.location ?? '', text: base?.description ?? '', notify: false,
   })
   const save = async () => {
     const row = { title: f.title.trim(), event_date: f.date, event_time: orNull(f.time), location: orNull(f.location), description: orNull(f.text) }
@@ -180,7 +188,7 @@ function EventForm({ item, day, onClose, onSaved }: { item: ClubEvent | null; da
     else toast('Termin gespeichert')
   }
   return (
-    <FormModal title={item ? 'Termin bearbeiten' : 'Termin anlegen'} onSave={save} onClose={onClose}>
+    <FormModal title={item ? 'Termin bearbeiten' : from ? 'Termin kopieren' : 'Termin anlegen'} onSave={save} onClose={onClose}>
       <TextField label="Titel" required value={f.title} onChange={set('title')} />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Datum" type="date" required value={f.date} onChange={set('date')} />

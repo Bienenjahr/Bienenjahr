@@ -17,6 +17,7 @@ import { NewsBody } from '../components/NewsBody'
 import { Bell, Page } from '../components/Layout'
 import { PendingShares } from './Shares'
 import { DueReminders } from './Reminders'
+import { FirstSteps } from './FirstSteps'
 
 export function Home() {
   const { me, isClub, isAdmin } = useMe()
@@ -24,6 +25,7 @@ export function Home() {
   useOnSynced(colonies.reload)
   return (
     <Page logo title={me.full_name ? `Hallo ${me.full_name.split(' ')[0]}` : 'Willkommen'} action={<Bell />}>
+      {colonies.data && <FirstSteps colonies={colonies.data.length} />}
       {isClub && <ClubSummary />}
       {isAdmin && <AdminSummary />}
       <PendingShares />
@@ -134,14 +136,14 @@ function SummaryRow({ to, icon, title, text, onOpen }: { to: string; icon: React
 }
 
 function NewsFeed() {
-  const { isAdmin, club } = useMe()
+  const { clubAdmin, club } = useMe()
   const [limit, setLimit] = useState(5)
   const news = useLoad(() => cached(`news/${club!.id}/${limit}`, () => q<News[]>(supabase.from('news').select('*').eq('club_id', club!.id).or(`valid_until.is.null,valid_until.gte.${isoDay()}`).order('created_at', { ascending: false }).limit(limit + 1))), [limit, club!.id])
   return (
     <>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-extrabold">Nachrichten aus dem Verein</h2>
-        {isAdmin && <Button variant="soft" onClick={() => navigate('/verwaltung/nachrichten')}><LuPencil className="size-5" /> Verwalten</Button>}
+        {clubAdmin && <Button variant="soft" onClick={() => navigate('/verein/nachrichten')}><LuPencil className="size-5" /> Nachricht schreiben</Button>}
       </div>
       <Loaded state={news} text="Nachrichten werden geladen …">
         {(all) => {
@@ -158,7 +160,7 @@ function NewsFeed() {
             ))}
             {list.length > limit && <Button variant="soft" onClick={() => setLimit(limit + 10)}>Ältere anzeigen</Button>}
           </div>
-        ) : <Empty title="Noch keine Nachrichten" text={isAdmin ? 'Schreibe die erste Nachricht an deinen Verein.' : 'Sobald es etwas Neues aus dem Verein gibt, liest du es hier.'} /> }}
+        ) : <Empty title="Noch keine Nachrichten" text={clubAdmin ? 'Schreibe die erste Nachricht an deinen Verein.' : 'Sobald es etwas Neues aus dem Verein gibt, liest du es hier.'} /> }}
       </Loaded>
     </>
   )

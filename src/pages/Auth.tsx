@@ -2,12 +2,12 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { APP_NAME } from '../lib/brand'
 import { useAuth } from '../lib/auth'
-import { q } from '../lib/data'
+import { q, useLoad } from '../lib/data'
 import { UserError } from '../lib/format'
 import { Link, navigate } from '../lib/router'
 import { cameFromPasswordLink, linkExpired, supabase } from '../lib/supabase'
 import { Button, ErrorBox, TextField, toast, useAction, useForm } from '../components/ui'
-import { LegalLinks, PrivacyNotice } from './Legal'
+import { LegalLinks, PrivacyConsent } from './Legal'
 import { Logo } from '../components/Layout'
 
 function Frame({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
@@ -56,7 +56,7 @@ function Login() {
 }
 
 function Register() {
-  const { f, set } = useForm({ name: '', email: '', password: '' })
+  const { f, set } = useForm({ name: '', email: '', password: '', agreed: false })
   const { busy, error, run } = useAction()
   const [sent, setSent] = useState(false)
   if (sent) {
@@ -73,7 +73,7 @@ function Register() {
         run(async () => {
           const { session } = await q(supabase.auth.signUp({
             email: f.email.trim(), password: f.password,
-            options: { data: { full_name: f.name.trim() }, emailRedirectTo: window.location.origin },
+            options: { data: { full_name: f.name.trim(), datenschutz_am: new Date().toISOString() }, emailRedirectTo: window.location.origin },
           }))
           if (!session) setSent(true)
         }, true)
@@ -82,7 +82,7 @@ function Register() {
         <TextField label="E-Mail" type="email" autoComplete="email" required value={f.email} onChange={set('email')} />
         <TextField label="Passwort" type="password" autoComplete="new-password" minLength={8} required hint="Mindestens 8 Zeichen" value={f.password} onChange={set('password')} />
         {error && <ErrorBox text={error} />}
-        <PrivacyNotice />
+        <PrivacyConsent checked={f.agreed} onChange={set('agreed')} />
         <Button type="submit" busy={busy} full>Konto erstellen</Button>
       </form>
       <Link to="/anmelden" className={textLink}>Ich habe schon ein Konto</Link>
@@ -118,9 +118,12 @@ function Forgot() {
 /** Für den Link aus der Passwort-Mail und aus der Einladung */
 export function NewPassword() {
   const { profile, refresh } = useAuth()
-  const { f, set } = useForm({ name: profile?.full_name ?? '', old: '', password: '', again: '' })
+  const { f, set } = useForm({ name: profile?.full_name ?? '', old: '', password: '', again: '', agreed: false })
   const { busy, error, run } = useAction()
   const needsName = !profile?.full_name
+  // Wer eingeladen wurde, hat noch nicht zugestimmt. Der Zeitpunkt steht danach am Konto.
+  const agreement = useLoad(async () => (await supabase.auth.getSession()).data.session?.user.user_metadata?.datenschutz_am ?? null, [])
+  const asks = cameFromPasswordLink && !agreement.loading && !agreement.data
   return (
     <Frame title="Passwort festlegen" text="Wähle ein Passwort, mit dem du dich künftig anmeldest.">
       <form className="grid gap-4" onSubmit={async (e: FormEvent) => {
@@ -133,7 +136,7 @@ export function NewPassword() {
               throw err?.code === 'invalid_credentials' ? new UserError('Das bisherige Passwort stimmt nicht.') : err
             })
           }
-          await q(supabase.auth.updateUser({ password: f.password, ...(cameFromPasswordLink ? {} : { current_password: f.old }) }))
+          await q(supabase.auth.updateUser({ password: f.password, ...(asks ? { data: { datenschutz_am: new Date().toISOString() } } : {}), ...(cameFromPasswordLink ? {} : { current_password: f.old }) }))
           await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined) // andere Geräte abmelden
           if (needsName) await q(supabase.from('profiles').update({ full_name: f.name.trim() }).eq('id', profile!.id))
           await refresh()
@@ -145,7 +148,7 @@ export function NewPassword() {
         <TextField label="Neues Passwort" type="password" autoComplete="new-password" minLength={8} required hint="Mindestens 8 Zeichen" value={f.password} onChange={set('password')} />
         <TextField label="Passwort wiederholen" type="password" autoComplete="new-password" minLength={8} required value={f.again} onChange={set('again')} />
         {error && <ErrorBox text={error} />}
-        {cameFromPasswordLink && <PrivacyNotice />}
+        {asks && <PrivacyConsent checked={f.agreed} onChange={set('agreed')} />}
         <Button type="submit" busy={busy} full>Passwort speichern</Button>
       </form>
       {!cameFromPasswordLink && <Link to="/profil/einstellungen" className={textLink}>Abbrechen</Link>}

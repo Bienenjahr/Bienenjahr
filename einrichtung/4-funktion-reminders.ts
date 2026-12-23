@@ -103,6 +103,27 @@ async function deliver(to, message, club_id, urgent = false) {
 }
 
 // supabase/functions/reminders/index.ts
+async function remindEvents(today) {
+  const next = /* @__PURE__ */ new Date(`${today}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const events = check(await db.from("events").update({ reminded_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("event_date", next.toISOString().slice(0, 10)).is("reminded_at", null).select("id, title, event_time, location, club_id"));
+  for (const e of events) {
+    try {
+      const members = check(await db.from("user_roles").select("user_id").eq("club_id", e.club_id));
+      if (!members.length) continue;
+      const wants = check(await db.from("profiles").select("id").eq("status", "active").eq("notify_events", true).in("id", members.map((m) => m.user_id)));
+      const answers = check(await db.from("event_rsvps").select("user_id, status").eq("event_id", e.id));
+      const said = new Map(answers.map((a) => [a.user_id, a.status]));
+      const details = [e.event_time && `${e.event_time.slice(0, 5)} Uhr`, e.location].filter(Boolean).join(", ");
+      const send = (to, body) => to.length ? deliver(to, { title: `Morgen: ${e.title}`.slice(0, 200), body: body.slice(0, 180), path: "/verein" }, e.club_id) : void 0;
+      await send(wants.filter((p) => said.get(p.id) === "attending").map((p) => p.id), details || "Du hast zugesagt.");
+      await send(wants.filter((p) => !said.has(p.id)).map((p) => p.id), [details, "Kommst du? Sag kurz zu oder ab."].filter(Boolean).join(". "));
+    } catch (x) {
+      console.error(x);
+      await db.from("events").update({ reminded_at: null }).eq("id", e.id);
+    }
+  }
+}
 async function watch(ok, note) {
   try {
     const problems = check(await db.rpc("system_check", { _ok: ok, _note: note }));
@@ -137,6 +158,7 @@ Deno.serve(async (req) => {
         await db.from("reminders").update({ notified_at: null }).in("id", due.filter((r) => r.owner_id === owner).map((r) => r.id));
       }
     }
+    await remindEvents(today);
     await watch(true, `${sent} Mitglieder erinnert`);
     return Response.json({ sent });
   } catch (e) {
