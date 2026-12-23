@@ -50,9 +50,9 @@ export function toPoints(counts: MiteCount[], inspections: Slim[], traps: BroodT
  */
 const FULL: Record<number, [number, number]> = { 6: [5, 10], 7: [5, 10], 8: [5, 10], 9: [0.5, 0.5], 10: [0.5, 0.5] }
 const YOUNG: Record<number, [number, number]> = { ...FULL, 6: [2, 5], 7: [2, 5], 8: [2, 5] }
-type Kind = Pick<Colony, 'is_split' | 'created_at'>
-/** Ein Ableger zählt im Jahr, in dem er angelegt wurde, als Jungvolk; danach als Wirtschaftsvolk */
-export const isYoung = (c: Kind, year: number) => c.is_split && Number(c.created_at.slice(0, 4)) === year
+type Kind = Pick<Colony, 'is_split' | 'created_at' | 'promoted_on'>
+/** Ein Ableger zählt im Jahr, in dem er angelegt wurde, als Jungvolk; danach als Wirtschaftsvolk. Das gilt auch, wenn er inzwischen eines ist. */
+export const isYoung = (c: Kind, year: number) => (c.is_split || Boolean(c.promoted_on)) && Number(c.created_at.slice(0, 4)) === year
 export const limitAt = (c: Kind, year: number, month: number) => (isYoung(c, year) ? YOUNG : FULL)[month]
 export const limitFor = (c: Kind, date: string) => limitAt(c, Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1)
 export function judge(p: MitePoint, colony: Kind): { tone: 'green' | 'honey' | 'red'; label: string; text: string } | null {

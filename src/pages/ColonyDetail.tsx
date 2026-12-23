@@ -1,9 +1,9 @@
 import { useContext, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { LuBellPlus, LuCloudUpload, LuArchive, LuArchiveRestore, LuChevronDown, LuFileText, LuMinus, LuPencil, LuPlus, LuTrash2, LuX } from 'react-icons/lu'
+import { LuBellPlus, LuCloudUpload, LuArchive, LuArchiveRestore, LuArrowUp, LuChevronDown, LuClock, LuFileText, LuMinus, LuPencil, LuPlus, LuTrash2, LuX } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
-import { loadApiaries, loadColonies, loadColoniesOf, loadSitesOf } from '../lib/colonies'
-import { cached, QUEUED, readCache, saveOrQueue, useOnSynced, useSync } from '../lib/offline'
+import { escapeDays, escapeLate, loadApiaries, loadColonies, loadColoniesOf, loadSitesOf, sortColonies } from '../lib/colonies'
+import { cached, QUEUED, readCache, saveOrQueue, useOnSynced, useSync, withPending } from '../lib/offline'
 import { q, removeImages, uploadImage, useLoad } from '../lib/data'
 import { changeText } from '../lib/changes'
 import { fmtDate, fmtKg, fmtNum, isoDay, numText, orNull, parseNum, requireNum, UserError } from '../lib/format'
@@ -12,7 +12,7 @@ import { loadVarroa, toPoints, yearAgo } from '../lib/varroa'
 import { loadShares, shareName, useShares, viewing } from '../lib/shares'
 import type { Share } from '../lib/shares'
 import { supabase } from '../lib/supabase'
-import { BROOD, FORMATION, HIVE_ITEMS, INSERT_COLOR, INSERTS, REASONS, STRENGTH, SWARM, TEMPER } from '../lib/types'
+import { BROOD, FORMATION, HIVE_ITEMS, INSERT_COLOR, INSERTS, REASONS, SINCE, STRENGTH, SWARM, TEMPER } from '../lib/types'
 import type { Apiary, Colony, Harvest, HiveChange, Insert, Inspection } from '../lib/types'
 import { Badge, Button, Card, Check, confirmAction, cx, Empty, FilePick, FormModal, Loaded, Modal, Photo, Select, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 import { Page } from '../components/Layout'
@@ -47,6 +47,7 @@ export function ColonyDetail({ id }: { id: string }) {
   const [dialog, setDialog] = useState<'edit' | 'archive' | 'pdf' | 'remind' | null>(null)
   const [tab, setTab] = useState<'durchsicht' | 'varroa' | 'koenigin' | 'ernte'>('durchsicht')
   const { run } = useAction()
+  const { ops } = useSync()
   const colony = state.data?.colony
   const own = colony?.owner_id === me.id
   const share = state.data?.share ?? null
@@ -66,6 +67,10 @@ export function ColonyDetail({ id }: { id: string }) {
       state.reload()
     }
   }
+  const promote = async (c: Colony) => {
+    if (!(await confirmAction('Zum Wirtschaftsvolk machen?', `„${c.name}“ zählt dann als Wirtschaftsvolk. Muttervolk und Stockkarte bleiben erhalten. Unter „Bearbeiten“ kannst du das wieder ändern.`, 'Ja, ändern', 'primary'))) return
+    if (await run(() => q(supabase.from('colonies').update({ is_split: false }).eq('id', id).select().single()))) { toast(`${c.name} ist jetzt ein Wirtschaftsvolk`); state.reload() }
+  }
   return (
     <Page title={colony?.name ?? 'Volk'} back={back} action={colony && editable && (
       <div className="flex gap-2">
@@ -76,11 +81,13 @@ export function ColonyDetail({ id }: { id: string }) {
       </div>
     )}>
       <Loaded state={state} text="Volk wird geladen …">
-        {({ colony: c, family, apiaries }) => {
+        {({ colony: stored, family, apiaries }) => {
+          const c = withPending([stored], ops)[0]
           if (own) viewing.current = null
           else if (share) viewing.current = share.user_id
           const parent = family.find((x) => x.id === c.parent_colony_id)
           const splits = family.filter((x) => x.parent_colony_id === c.id)
+          const joined = family.filter((x) => x.merged_into === c.id), into = family.find((x) => x.id === c.merged_into)
           return (
             <Access.Provider value={access}>
               {share && <p className="rounded-xl bg-honey-100 p-3 font-bold">Volk von {shareName(share)}. Du füllst die Stockkarte mit aus. Grunddaten wie Name, Zargen und Standort ändert nur der Besitzer.</p>}
@@ -94,14 +101,19 @@ export function ColonyDetail({ id }: { id: string }) {
                   <div className="mb-2 flex flex-wrap gap-1.5"><ColonyStatus colony={c} /></div>
                   <Facts rows={[
                     ['Standort', apiaries.find((a) => a.id === c.apiary_id)?.name], ['Zargen', c.boxes], ['Honigräume', c.honey_supers], ['Königin', <QueenYear key="q" year={c.queen_year} />],
+                    ['Absperrgitter', c.queen_excluder && c.queen_excluder_since && `seit ${fmtDate(c.queen_excluder_since)}`],
                     ['Bildung', c.formation_type && FORMATION[c.formation_type]],
+                    ['Wirtschaftsvolk', c.promoted_on && `seit ${fmtDate(c.promoted_on)}`],
                     ['Muttervolk', parent && <Link key="p" className="underline" to={`/voelker/${parent.id}`}>{parent.name}</Link>],
                     ['Ableger', splits.length > 0 && splits.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link className="underline" to={`/voelker/${s.id}`}>{s.name}</Link></span>)],
+                    ['Aufgenommen', joined.length > 0 && joined.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link className="underline" to={`/voelker/${s.id}`}>{s.name}</Link></span>)],
+                    ['Vereinigt mit', into && <Link key="v" className="underline" to={`/voelker/${into.id}`}>{into.name}</Link>],
                     ['Archiviert am', c.archived_at && fmtDate(c.archived_at)],
                   ]} />
                 </div>
                 </div>
                 {editable && c.status === 'active' && <Inserts colony={c} onChanged={state.reload} />}
+                {editable && c.status === 'active' && c.is_split && <Button variant="ghost" className="mt-2 -ml-2 px-2!" onClick={() => promote(c)}><LuArrowUp className="size-5" /> Zum Wirtschaftsvolk machen</Button>}
                 {tab !== 'varroa' && mites.data && (
                   <button type="button" onClick={() => setTab('varroa')} aria-label="Varroa-Verlauf öffnen" className="mt-4 block w-full max-w-md rounded-xl border-t border-honey-200 pt-3 text-left"><MiteSpark points={mites.data} colony={c} /></button>
                 )}
@@ -124,7 +136,7 @@ export function ColonyDetail({ id }: { id: string }) {
               )}
               {dialog === 'remind' && <ReminderForm item={null} colonies={family} colonyId={c.id} onClose={() => setDialog(null)} onSaved={() => undefined} />}
               {dialog === 'pdf' && <PdfExport colonies={[c]} family={family} owner={share ? shareName(share) : undefined} onClose={() => setDialog(null)} />}
-              {dialog === 'archive' && <ArchiveDialog colony={c} onClose={() => setDialog(null)} onArchived={state.reload} />}
+              {dialog === 'archive' && <ArchiveDialog colony={c} others={sortColonies(family.filter((x) => x.status === 'active' && x.id !== c.id))} onClose={() => setDialog(null)} onArchived={state.reload} />}
             </Access.Provider>
           )
         }}
@@ -133,19 +145,27 @@ export function ColonyDetail({ id }: { id: string }) {
   )
 }
 
-/** Absperrgitter und Bienenflucht mit einem Tipp an- und abwählen */
+/** Absperrgitter und Bienenflucht mit einem Tipp an- und abwählen, auch ohne Empfang */
 function Inserts({ colony, onChanged }: { colony: Colony; onChanged: () => Promise<void> }) {
   const { busy, run } = useAction()
-  const toggle = async (key: Insert) => {
-    await run(async () => {
-      await q(supabase.from('colonies').update({ [key]: !colony[key] }).eq('id', colony.id).select().single())
-      toast(`${INSERTS[key]} ${colony[key] ? 'entfernt' : 'eingelegt'}`)
-      await onChanged()
-    })
-  }
+  const days = escapeDays(colony), late = escapeLate(colony)
+  const toggle = (key: Insert) => run(async () => {
+    const on = !colony[key]
+    const result = await saveOrQueue([{ id: crypto.randomUUID(), kind: 'update', table: 'colonies', key: colony.id, values: { [key]: on, [SINCE[key]]: on ? isoDay() : null }, label: `${INSERTS[key]} ${on ? 'eingelegt' : 'entfernt'}, ${colony.name}` }])
+    toast(result === 'queued' ? QUEUED : `${INSERTS[key]} ${on ? 'eingelegt' : 'entfernt'}`)
+    await onChanged()
+  })
   return (
-    <div className="-mx-2 mt-4 flex max-w-md flex-wrap gap-2 [&>button]:min-w-[9.2rem]" role="group" aria-label="Im Volk eingelegt">
-      {(Object.keys(INSERTS) as Insert[]).map((key) => <Toggle key={key} color={INSERT_COLOR[key]} on={Boolean(colony[key])} onClick={() => { if (!busy) toggle(key) }}>{INSERTS[key]}</Toggle>)}
+    <div className="mt-4 max-w-md">
+      <div className="-mx-2 flex flex-wrap gap-2 [&>button]:min-w-[9.2rem]" role="group" aria-label="Im Volk eingelegt">
+        {(Object.keys(INSERTS) as Insert[]).map((key) => <Toggle key={key} color={INSERT_COLOR[key]} on={Boolean(colony[key])} onClick={() => { if (!busy) toggle(key) }}>{INSERTS[key]}</Toggle>)}
+      </div>
+      {days !== null && (
+        <p className={cx('mt-2 flex gap-2 rounded-xl p-3 font-bold', late ? 'bg-alarm text-white' : 'bg-peach text-peach-ink')}>
+          <LuClock className="mt-0.5 size-5 shrink-0" aria-hidden />
+          {late ? `Die Bienenflucht liegt schon ${days} Tage. Nimm sie heraus.` : `Bienenflucht eingelegt am ${fmtDate(colony.bee_escape_since ?? isoDay())}. Nach zwei Tagen erinnert dich die App.`}
+        </p>
+      )}
     </div>
   )
 }
@@ -160,11 +180,22 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
   )
 }
 
-function ArchiveDialog({ colony, onClose, onArchived }: { colony: Colony; onClose: () => void; onArchived: () => void }) {
+const QUEEN_LEFT = { target: 'die des anderen Volkes', source: 'die dieses Volkes', unknown: 'Noch offen' }
+function ArchiveDialog({ colony, others, onClose, onArchived }: { colony: Colony; others: Colony[]; onClose: () => void; onArchived: () => void }) {
   const own = useMe().me.id === colony.owner_id
   const [reason, setReason] = useState('dissolved')
   const { busy, run } = useAction()
+  const { f, set } = useForm({ target: '', date: isoDay(), boxes: '0', queen: 'target' })
+  const merge = reason === 'merged', target = others.find((c) => c.id === f.target)
   const archive = async () => {
+    if (merge) {
+      const ok = await run(async () => {
+        if (!target) throw new UserError('Wähle aus, mit welchem Volk du es vereinigt hast.')
+        await q(supabase.rpc('merge_colonies', { _source: colony.id, _target: target.id, _on: f.date, _boxes: requireNum(f.boxes || '0', 'Zargen', { max: 20, int: true }), _queen: f.queen }))
+      })
+      if (ok) { toast(`Mit ${target!.name} vereinigt`); onClose(); navigate(`/voelker/${target!.id}`, true) }
+      return
+    }
     const ok = await run(() => q(supabase.from('colonies')
       .update({ status: 'archived', archive_reason: reason, archived_at: new Date().toISOString() }).eq('id', colony.id).select().single()))
     if (ok) { toast('Volk archiviert'); onClose(); onArchived() }
@@ -181,9 +212,19 @@ function ArchiveDialog({ colony, onClose, onArchived }: { colony: Colony; onClos
   return (
     <Modal title="Volk auflösen" onClose={onClose}>
       <div className="grid gap-4">
-        <Select label="Grund" options={REASONS} value={reason} onChange={setReason} />
-        <p className="text-ink-soft">Im Archiv bleibt die Stockkarte erhalten, und du kannst das Volk wieder aktivieren.</p>
-        <Button full busy={busy} onClick={archive}>Archivieren</Button>
+        <Select label="Grund" options={others.length ? REASONS : { dissolved: REASONS.dissolved, lost: REASONS.lost }} value={reason} onChange={setReason} />
+        {merge && (
+          <>
+            <Select label="Vereinigt mit" options={Object.fromEntries(others.map((c) => [c.id, c.name]))} empty="Bitte wählen" value={f.target} onChange={set('target')} />
+            <div className="grid grid-cols-2 gap-4">
+              <TextField label="Datum" type="date" required value={f.date} onChange={set('date')} />
+              <TextField label="Zargen dazu" decimal value={f.boxes} onChange={set('boxes')} />
+            </div>
+            <Select label="Welche Königin bleibt?" options={target ? { ...QUEEN_LEFT, target: `Königin aus ${target.name}`, source: `Königin aus ${colony.name}` } : QUEEN_LEFT} value={f.queen} onChange={set('queen')} />
+          </>
+        )}
+        <p className="text-ink-soft">{merge ? 'Auf beiden Stockkarten entsteht ein Eintrag. Dieses Volk kommt ins Archiv, seine Aufzeichnungen bleiben erhalten.' : 'Im Archiv bleibt die Stockkarte erhalten, und du kannst das Volk wieder aktivieren.'}</p>
+        <Button full busy={busy} onClick={archive}>{merge ? 'Vereinigen' : 'Archivieren'}</Button>
         <Button full variant="ghost" disabled={busy} className="text-alarm!" onClick={remove}>Stattdessen endgültig löschen</Button>
       </div>
     </Modal>

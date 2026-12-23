@@ -8,7 +8,7 @@ interface Base { id: string; userId: string; at: string; label: string; error?: 
 export type Op = Base & (
   | { kind: 'inspections'; rows: Record<string, any>[]; adjust: boolean }
   | { kind: 'insert'; table: 'honey_harvests' | 'reminders' | 'mite_counts' | 'queen_changes' | 'brood_traps' | 'mite_treatments'; rows: Record<string, any>[] }
-  | { kind: 'update'; table: 'reminders'; key: string; values: Record<string, any> }
+  | { kind: 'update'; table: 'reminders' | 'colonies'; key: string; values: Record<string, any> }
   | { kind: 'photo'; bucket: string; path: string; blob: Blob }
 )
 type NewOp = Op extends infer O ? (O extends Op ? Omit<O, 'userId' | 'at' | 'error'> : never) : never
@@ -158,6 +158,11 @@ export async function retry() {
 export async function discard(ids: string[]) {
   for (const id of ids) await kvDelete(`outbox/${id}`)
   await loadOps()
+}
+/** Spielt Änderungen an Völkern ein, die noch auf Empfang warten, damit die Anzeige am Stand sofort stimmt */
+export const withPending = <T extends { id: string }>(list: T[], ops: Op[]): T[] => {
+  const waiting = ops.filter((o): o is Op & { kind: 'update' } => o.kind === 'update' && o.table === 'colonies' && !o.error)
+  return waiting.length ? list.map((c) => waiting.reduce((x, o) => (o.key === c.id ? { ...x, ...o.values } : x), c)) : list
 }
 export const pendingPhoto = (path: string) => state.ops.find((o): o is Op & { kind: 'photo' } => o.kind === 'photo' && o.path === path)?.blob
 

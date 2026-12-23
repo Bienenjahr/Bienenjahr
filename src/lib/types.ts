@@ -30,6 +30,12 @@ export interface Colony {
   honey_supers: number
   queen_excluder: boolean
   bee_escape: boolean
+  queen_excluder_since: string | null
+  bee_escape_since: string | null
+  /** Tag, an dem aus dem Ableger ein Wirtschaftsvolk wurde */
+  promoted_on: string | null
+  /** Volk, in dem dieses nach dem Vereinigen aufgegangen ist */
+  merged_into: string | null
   queen_year: number | null
   is_split: boolean
   parent_colony_id: string | null
@@ -171,13 +177,14 @@ export const helperLimit = (role: Role) => (role === 'unlimited' || role === 'gl
 /** Preise pro Monat in Euro, nur zur Anzeige */
 export const PRICES = { standard: 0, pay: 2, pay2: 4, unlimited: 20 } as const
 export const FORMATION: Record<string, string> = { kunstschwarm: 'Kunstschwarm', gefangener_schwarm: 'Gefangener Schwarm' }
-export const REASONS: Record<string, string> = { dissolved: 'Aufgelöst', lost: 'Verlust' }
+export const REASONS: Record<string, string> = { dissolved: 'Aufgelöst', lost: 'Verlust', merged: 'Vereinigt' }
 /** Was gerade im Volk liegt und bei Bedarf an- und abgewählt wird */
 export const INSERTS = { queen_excluder: 'Absperrgitter', bee_escape: 'Bienenflucht' } as const
 /** Feste Farbe je Einlage, überall gleich */
 export const INSERT_TONE = { queen_excluder: 'water', bee_escape: 'peach' } as const
 export const INSERT_COLOR = { queen_excluder: 'bg-water text-water-ink ring-2 ring-inset ring-water-ink', bee_escape: 'bg-peach text-peach-ink ring-2 ring-inset ring-peach-ink' } as const
 export type Insert = keyof typeof INSERTS
+export const SINCE = { queen_excluder: 'queen_excluder_since', bee_escape: 'bee_escape_since' } as const
 export const insertsOf = (c: Pick<Colony, Insert>) => (Object.keys(INSERTS) as Insert[]).filter((k) => c[k]).map((k) => INSERTS[k])
 export const BROOD: Record<string, string> = { geschlossen: 'Geschlossen', lueckenhaft: 'Lückenhaft', keine_brut: 'Keine Brut' }
 export const STRENGTH: Record<string, string> = { schwach: 'Schwach', mittel: 'Mittel', stark: 'Stark' }

@@ -1,15 +1,15 @@
 import { useState } from 'react'
-import { LuBookOpenCheck, LuFileText, LuListChecks, LuMapPin, LuPlus } from 'react-icons/lu'
+import { LuBookOpenCheck, LuDroplets, LuFileText, LuLayoutGrid, LuList, LuListChecks, LuMapPin, LuPlus } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
-import { loadApiaries, loadColonies, loadColoniesOf, loadSitesOf, sortColonies } from '../lib/colonies'
-import { useOnSynced } from '../lib/offline'
+import { escapeDays, escapeLate, loadApiaries, loadColonies, loadColoniesOf, loadSitesOf, sortColonies } from '../lib/colonies'
+import { useOnSynced, useSync, withPending } from '../lib/offline'
 import { q, useLoad } from '../lib/data'
-import { fmtDate, numText, parseNum, requireNum } from '../lib/format'
+import { fmtDate, isoDay, numText, parseNum, requireNum } from '../lib/format'
 import { Link, navigate } from '../lib/router'
 import { shareName, useShares, viewing } from '../lib/shares'
 import { supabase } from '../lib/supabase'
 import { FORMATION, INSERT_COLOR, INSERT_TONE, INSERTS, REASONS } from '../lib/types'
-import { loadCardMites } from '../lib/varroa'
+import { judge, loadCardMites } from '../lib/varroa'
 import type { MitePoint } from '../lib/varroa'
 import type { Colony, Insert } from '../lib/types'
 import { Badge, Button, cx, Empty, FormModal, Loaded, SearchField, Select, Tabs, TextField, toast, useForm } from '../components/ui'
@@ -22,12 +22,19 @@ import { MiteSpark } from '../components/MiteSpark'
 import { colonyKind, Hive, QueenYear } from '../components/Hive'
 import { Toggle } from '../components/Toggle'
 
+/** Was im Volk liegt. Eine vergessene Bienenflucht wird rot und zeigt, seit wann sie liegt. */
+export function InsertBadges({ colony: c }: { colony: Colony }) {
+  const days = escapeDays(c)
+  return (Object.keys(INSERTS) as Insert[]).filter((k) => c[k]).map((k) => (k === 'bee_escape' && escapeLate(c)
+    ? <Badge key={k} tone="alarm">{INSERTS[k]} seit {days} Tagen</Badge> : <Badge key={k} tone={INSERT_TONE[k]}>{INSERTS[k]}</Badge>))
+}
+
 export function ColonyStatus({ colony: c }: { colony: Colony }) {
   if (c.status === 'archived') return <Badge tone="grey">Archiviert: {REASONS[c.archive_reason ?? ''] ?? 'ohne Grund'}</Badge>
   return (
     <>
       <Badge tone="active">Aktiv</Badge>
-      {(Object.keys(INSERTS) as Insert[]).filter((k) => c[k]).map((k) => <Badge key={k} tone={INSERT_TONE[k]}>{INSERTS[k]}</Badge>)}
+      <InsertBadges colony={c} />
     </>
   )
 }
@@ -59,6 +66,24 @@ export function ColonyCard({ colony: c, mites }: { colony: Colony; mites?: MiteP
   )
 }
 
+/** Eine Zeile je Volk: Name, das Wichtigste in Kürze und alles, was Aufmerksamkeit braucht */
+function ColonyRow({ colony: c, mites }: { colony: Colony; mites?: MitePoint[] }) {
+  const kind = colonyKind(c), last = mites?.[mites.length - 1], verdict = last ? judge(last, c) : null
+  return (
+    <Link to={`/voelker/${c.id}`} className={cx('flex min-h-14 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl px-3 py-1.5 ring-2 ring-inset hover:ring-ink', kind.tile)}>
+      <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+        <span className="block font-extrabold leading-tight">{c.name}</span>
+        <span className="block text-sm text-ink-soft">{kind.label}, {c.boxes} {c.boxes === 1 ? 'Zarge' : 'Zargen'}{c.honey_supers > 0 && `, ${c.honey_supers} ${c.honey_supers === 1 ? 'Honigraum' : 'Honigräume'}`}</span>
+      </span>
+      <span className="flex flex-wrap gap-1 empty:hidden">
+        <InsertBadges colony={c} />
+        {verdict && verdict.tone !== 'green' && <Badge tone={verdict.tone === 'red' ? 'alarm' : 'hive'}>Varroa {verdict.label.toLowerCase()}</Badge>}
+      </span>
+    </Link>
+  )
+}
+
+const VIEW = 'voelkeransicht'
 export function Colonies() {
   const { me, limit } = useMe()
   const [filter, setFilter] = useState<'active' | 'archived'>('active')
@@ -74,7 +99,11 @@ export function Colonies() {
   const owner = other || (picked && !shares.data && !shares.error) ? picked! : me.id
   const own = owner === me.id
   const show = (id: string) => { viewing.current = id === me.id ? null : id; setPicked(viewing.current) }
-  const state = useLoad(() => (own ? loadColonies(me.id) : loadColoniesOf(owner)), [me.id, owner])
+  const loaded = useLoad(() => (own ? loadColonies(me.id) : loadColoniesOf(owner)), [me.id, owner])
+  const { ops } = useSync()
+  const state = { ...loaded, data: loaded.data && withPending(loaded.data, ops) }
+  const [compact, setCompact] = useState(() => { try { return localStorage.getItem(VIEW) === 'kompakt' } catch { return false } })
+  const change = () => { setCompact(!compact); try { localStorage.setItem(VIEW, compact ? 'kacheln' : 'kompakt') } catch { /* gilt dann nur bis zum Neuladen */ } }
   const sites = useLoad(async () => (own ? loadApiaries(me.id) : loadSitesOf(owner)), [me.id, owner])
   const ids = state.data?.map((c) => c.id) ?? []
   const mites = useLoad(() => loadCardMites(owner, ids), [owner, ids.join()])
@@ -96,8 +125,16 @@ export function Colonies() {
         <Button className="px-2!" onClick={() => navigate('/voelker/schnelleingabe')}><LuListChecks className="size-5" /> Schnelleingabe</Button>
         {own && <Button variant="soft" className="px-2!" disabled={!sites.data} onClick={() => setManaging(true)}><LuMapPin className="size-5" /> Standorte</Button>}
       </div>
-      {own && <Button variant="soft" full onClick={() => navigate('/voelker/bestandsbuch')}><LuBookOpenCheck className="size-5" /> Bestandsbuch</Button>}
-      <SearchField label="Volk suchen" value={search} onChange={setSearch} />
+      {own && (
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="soft" className="px-2!" onClick={() => navigate('/voelker/bestandsbuch')}><LuBookOpenCheck className="size-5" /> Bestandsbuch</Button>
+          <Button variant="soft" className="px-2!" onClick={() => navigate('/voelker/honig')}><LuDroplets className="size-5" /> Honig</Button>
+        </div>
+      )}
+      <div className="flex gap-3">
+        <div className="min-w-0 flex-1"><SearchField label="Volk suchen" value={search} onChange={setSearch} /></div>
+        <Button variant="soft" className="px-3!" onClick={change}>{compact ? <LuLayoutGrid className="size-5" /> : <LuList className="size-5" />} {compact ? 'Kacheln' : 'Kompakt'}</Button>
+      </div>
       <Tabs label="Status" tabs={{ active: 'Aktiv', archived: 'Archiviert' }} value={filter} onChange={setFilter} />
       <Loaded state={state} text="Deine Völker werden geladen …">
         {(all) => {
@@ -108,7 +145,8 @@ export function Colonies() {
                 {groupByApiary(list, sites.data ?? []).map((g, _, all) => (
                   <section key={g.id} className="grid gap-3">
                     {(all.length > 1 || g.id) && <h2 className="flex items-center gap-2 text-xl font-extrabold"><LuMapPin className="size-5 shrink-0 text-honey-500" aria-hidden /> {g.name} ({g.list.length})</h2>}
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-3">{g.list.map((c) => <ColonyCard key={c.id} colony={c} mites={c.status === 'active' ? mites.data?.[c.id] : undefined} />)}</div>
+                    {compact ? <div className="grid gap-2 md:grid-cols-2">{g.list.map((c) => <ColonyRow key={c.id} colony={c} mites={c.status === 'active' ? mites.data?.[c.id] : undefined} />)}</div>
+                      : <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-3">{g.list.map((c) => <ColonyCard key={c.id} colony={c} mites={c.status === 'active' ? mites.data?.[c.id] : undefined} />)}</div>}
                   </section>
                 ))}
                 <Button variant="soft" full onClick={() => setPdf(list)}><LuFileText className="size-5" /> {list.length === 1 ? 'Stockkarte' : `${list.length} Stockkarten`} als PDF</Button>
@@ -144,11 +182,13 @@ export function ColonyForm({ colony, split, parents, onClose, onSaved }: {
   const own = !colony || colony.owner_id === me.id
   const sites = useLoad(async () => (own ? loadApiaries(me.id) : []), [own, me.id])
   const year = new Date().getFullYear()
+  const [asSplit, setAsSplit] = useState(split)
   const { f, set } = useForm({
     name: colony?.name ?? '', boxes: numText(colony?.boxes ?? 1), supers: numText(colony?.honey_supers ?? 0),
     queen: colony ? numText(colony.queen_year) : split ? String(year) : '',
     parent: colony?.parent_colony_id ?? '', formation: colony?.formation_type ?? '', site: colony?.apiary_id ?? '', newSite: '',
     queen_excluder: colony?.queen_excluder ?? false, bee_escape: colony?.bee_escape ?? false,
+    excluderSince: colony?.queen_excluder_since ?? '', escapeSince: colony?.bee_escape_since ?? '',
   })
   const save = async () => {
     const row: Record<string, unknown> = {
@@ -156,10 +196,12 @@ export function ColonyForm({ colony, split, parents, onClose, onSaved }: {
       boxes: requireNum(f.boxes, 'Zargen', { max: 20, int: true }),
       honey_supers: requireNum(f.supers || '0', 'Honigräume', { max: 20, int: true }),
       queen_excluder: f.queen_excluder, bee_escape: f.bee_escape,
+      ...(f.queen_excluder ? { queen_excluder_since: f.excluderSince || isoDay() } : {}), ...(f.bee_escape ? { bee_escape_since: f.escapeSince || isoDay() } : {}),
       queen_year: parseNum(f.queen, 'Königinnenjahr', { min: 2000, max: year, int: true }),
-      is_split: split,
-      parent_colony_id: split && f.parent ? f.parent : null,
-      formation_type: split && f.formation ? f.formation : null,
+      is_split: asSplit,
+      // Wird aus einem Ableger ein Wirtschaftsvolk, bleibt seine Herkunft erhalten
+      parent_colony_id: asSplit ? f.parent || null : colony?.parent_colony_id ?? null,
+      formation_type: asSplit ? f.formation || null : colony?.formation_type ?? null,
     }
     if (own && f.site === NEW_SITE) {
       const site = await q<{ id: string }>(supabase.from('apiaries').insert({ name: f.newSite.trim() }).select('id').single())
@@ -173,13 +215,22 @@ export function ColonyForm({ colony, split, parents, onClose, onSaved }: {
     toast(colony ? 'Volk gespeichert' : split ? 'Ableger angelegt' : 'Volk angelegt')
     onSaved(saved.id)
   }
-  const kind = split ? 'Ableger' : 'Volk'
+  const kind = split && !colony ? 'Ableger' : 'Volk'
   const options = Object.fromEntries(parents.filter((p) => p.id !== colony?.id).map((p) => [p.id, p.name]))
   return (
     <FormModal title={colony ? `${kind} bearbeiten` : `${kind} anlegen`} onSave={save} onClose={onClose}>
       <TextField label="Name" required maxLength={100} placeholder="z. B. Volk 7 am Waldrand" value={f.name} onChange={set('name')} />
       {own && <Select label="Standort" options={{ ...Object.fromEntries((sites.data ?? []).map((s) => [s.id, s.name])), [NEW_SITE]: 'Neuer Standort …' }} empty="Kein Standort" value={f.site} onChange={set('site')} />}
       {own && f.site === NEW_SITE && <TextField label="Name des Standorts" required maxLength={100} value={f.newSite} onChange={set('newSite')} />}
+      {colony && (
+        <div>
+          <p className="mb-1 font-bold">Art</p>
+          <div className="flex gap-2 [&>button:last-child]:flex-[1.6]" role="group" aria-label="Art">
+            <Toggle color="bg-leaf text-white" on={asSplit} onClick={() => setAsSplit(true)}>Ableger</Toggle>
+            <Toggle color="bg-honey-400 text-ink" on={!asSplit} onClick={() => setAsSplit(false)}>Wirtschaftsvolk</Toggle>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-4">
         <TextField label="Zargen" decimal value={f.boxes} onChange={set('boxes')} />
         {(!split || colony) && <TextField label="Honigräume" decimal value={f.supers} onChange={set('supers')} />}
@@ -191,8 +242,14 @@ export function ColonyForm({ colony, split, parents, onClose, onSaved }: {
           <Toggle color={INSERT_COLOR.bee_escape} on={f.bee_escape} onClick={() => set('bee_escape')(!f.bee_escape)}>{INSERTS.bee_escape}</Toggle>
         </div>
       </div>
+      {(f.queen_excluder || f.bee_escape) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {f.queen_excluder && <TextField label="Absperrgitter seit" type="date" value={f.excluderSince || isoDay()} onChange={set('excluderSince')} />}
+          {f.bee_escape && <TextField label="Bienenflucht seit" type="date" value={f.escapeSince || isoDay()} onChange={set('escapeSince')} />}
+        </div>
+      )}
       <TextField label="Königinnenjahr" decimal hint="Leer lassen, wenn unbekannt." value={f.queen} onChange={set('queen')} />
-      {split && (
+      {asSplit && (
         <>
           <Select label="Art der Bildung" options={FORMATION} empty="Keine Angabe" value={f.formation} onChange={set('formation')} />
           <Select label="Muttervolk" options={options} empty="Ohne Muttervolk" value={f.parent} onChange={set('parent')} />

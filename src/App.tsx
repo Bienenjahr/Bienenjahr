@@ -8,6 +8,7 @@ import { AdminModeOff } from './components/AdminMode'
 import { Layout, Page } from './components/Layout'
 import { AuthPage, NewPassword } from './pages/Auth'
 import { Home } from './pages/Home'
+import { Honey } from './pages/Honey'
 import { ProfilePage } from './pages/Profile'
 import { Colonies } from './pages/Colonies'
 import { ColonyDetail } from './pages/ColonyDetail'
@@ -77,6 +78,7 @@ function Routes() {
     if (section === 'erinnerungen') return <Reminders />
     if (section === 'voelker' && id === 'schnelleingabe') return <QuickEntry />
     if (section === 'voelker' && id === 'bestandsbuch') return <RecordBook />
+    if (section === 'voelker' && id === 'honig') return <Honey />
     if (section === 'voelker') return id ? <ColonyDetail key={id} id={id} /> : <Colonies />
     if (section === 'hilfe') return id === 'frage' && sub ? <QuestionDetail key={sub} id={sub} /> : <Help />
     if (section === 'verein' && club) return id === 'bestellung' && sub ? <OrderDetail key={sub} id={sub} /> : <Club key={`${club.id}/${id}`} start={id === 'links' || id === 'schwarm' ? id : undefined} />

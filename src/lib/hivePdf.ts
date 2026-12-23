@@ -127,7 +127,7 @@ export async function buildHivePdf(d: HivePdfInput): Promise<Uint8Array> {
     row('Honigräume', c.honey_supers)
     row('Eingelegt', insertsOf(c).join(', '))
     row('Königinnenjahr', c.queen_year ?? 'unbekannt')
-    row('Bildung', c.is_split && (c.formation_type ? `Ableger, ${FORMATION[c.formation_type]}` : 'Ableger'))
+    row('Bildung', (c.is_split || c.promoted_on) && (c.formation_type ? `Ableger, ${FORMATION[c.formation_type]}` : 'Ableger'))
     row('Muttervolk', c.parent_colony_id && d.names.get(c.parent_colony_id))
 
     if (d.show.harvests) {
