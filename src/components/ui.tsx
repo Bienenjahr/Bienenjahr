@@ -219,6 +219,7 @@ export const Card = ({ children, className }: { children: ReactNode; className?:
   <section className={cx('min-w-0 rounded-2xl bg-white p-4 ring-1 ring-honey-200 sm:p-5', className)}>{children}</section>
 )
 const TONES = {
+  active: 'bg-white text-leaf ring-1 ring-inset ring-leaf', hive: 'bg-honey-400 text-ink', split: 'bg-leaf text-white', water: 'bg-water text-water-ink', peach: 'bg-peach text-peach-ink', alarm: 'bg-alarm text-white',
   honey: 'bg-honey-100 text-honey-700', green: 'bg-leaf-soft text-leaf', red: 'bg-alarm-soft text-alarm', grey: 'bg-stone-200 text-stone-700',
 }
 export const Badge = ({ tone = 'honey', children }: { tone?: keyof typeof TONES; children: ReactNode }) => (

@@ -12,14 +12,14 @@ import { loadVarroa, toPoints, yearAgo } from '../lib/varroa'
 import { loadShares, shareName, useShares, viewing } from '../lib/shares'
 import type { Share } from '../lib/shares'
 import { supabase } from '../lib/supabase'
-import { BROOD, FORMATION, HIVE_ITEMS, INSERTS, insertsOf, REASONS, STRENGTH, SWARM, TEMPER } from '../lib/types'
+import { BROOD, FORMATION, HIVE_ITEMS, INSERT_COLOR, INSERTS, REASONS, STRENGTH, SWARM, TEMPER } from '../lib/types'
 import type { Apiary, Colony, Harvest, HiveChange, Insert, Inspection } from '../lib/types'
-import { Badge, Button, Card, Check, confirmAction, Empty, FilePick, FormModal, Loaded, Modal, Photo, Select, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
+import { Badge, Button, Card, Check, confirmAction, cx, Empty, FilePick, FormModal, Loaded, Modal, Photo, Select, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 import { Page } from '../components/Layout'
 import { Toggle } from '../components/Toggle'
 import { MiteSpark } from '../components/MiteSpark'
 import { Hive, QueenYear } from '../components/Hive'
-import { ColonyForm, ColonyStatus } from './Colonies'
+import { ColonyForm, colonyKind, ColonyStatus } from './Colonies'
 import { Access, Author } from './HiveAccess'
 import type { HiveAccess } from './HiveAccess'
 import { PdfExport } from './PdfExport'
@@ -85,14 +85,15 @@ export function ColonyDetail({ id }: { id: string }) {
             <Access.Provider value={access}>
               {share && <p className="rounded-xl bg-honey-100 p-3 font-bold">Volk von {shareName(share)}. Du füllst die Stockkarte mit aus. Grunddaten wie Name, Zargen und Standort ändert nur der Besitzer.</p>}
               {!own && !share && <p className="rounded-xl bg-honey-100 p-3 font-bold">Volk eines anderen Mitglieds. {editable ? 'Als Global Admin kannst du es bearbeiten.' : 'Du kannst es nur ansehen.'}</p>}
-              <Card>
+              <section className={cx('min-w-0 overflow-hidden rounded-2xl ring-2', colonyKind(c).tile)}>
+                <p className={cx('px-4 py-2 text-lg font-extrabold sm:px-5', colonyKind(c).band)}>{colonyKind(c).label}</p>
+                <div className="p-4 sm:p-5">
                 <div className="flex items-end gap-4 sm:gap-5">
                 <Hive colony={c} className="w-20 shrink-0 sm:w-28" />
                 <div className="min-w-0 flex-1 self-start">
                   <div className="mb-2 flex flex-wrap gap-1.5"><ColonyStatus colony={c} /></div>
                   <Facts rows={[
-                    ['Standort', apiaries.find((a) => a.id === c.apiary_id)?.name], ['Zargen', c.boxes], ['Honigräume', c.honey_supers],
-                    ['Eingelegt', !(editable && c.status === 'active') && insertsOf(c).join(', ')], ['Königin', <QueenYear key="q" year={c.queen_year} />],
+                    ['Standort', apiaries.find((a) => a.id === c.apiary_id)?.name], ['Zargen', c.boxes], ['Honigräume', c.honey_supers], ['Königin', <QueenYear key="q" year={c.queen_year} />],
                     ['Bildung', c.formation_type && FORMATION[c.formation_type]],
                     ['Muttervolk', parent && <Link key="p" className="underline" to={`/voelker/${parent.id}`}>{parent.name}</Link>],
                     ['Ableger', splits.length > 0 && splits.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link className="underline" to={`/voelker/${s.id}`}>{s.name}</Link></span>)],
@@ -104,7 +105,8 @@ export function ColonyDetail({ id }: { id: string }) {
                 {tab !== 'varroa' && mites.data && (
                   <button type="button" onClick={() => setTab('varroa')} aria-label="Varroa-Verlauf öffnen" className="mt-4 block w-full max-w-md rounded-xl border-t border-honey-200 pt-3 text-left"><MiteSpark points={mites.data} colony={c} /></button>
                 )}
-              </Card>
+                </div>
+              </section>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-2xl font-extrabold">Stockkarte</h2>
                 {(own || share) && (
@@ -143,7 +145,7 @@ function Inserts({ colony, onChanged }: { colony: Colony; onChanged: () => Promi
   }
   return (
     <div className="-mx-2 mt-4 flex max-w-md flex-wrap gap-2 [&>button]:min-w-[9.2rem]" role="group" aria-label="Im Volk eingelegt">
-      {(Object.keys(INSERTS) as Insert[]).map((key) => <Toggle key={key} on={Boolean(colony[key])} onClick={() => { if (!busy) toggle(key) }}>{INSERTS[key]}</Toggle>)}
+      {(Object.keys(INSERTS) as Insert[]).map((key) => <Toggle key={key} color={INSERT_COLOR[key]} on={Boolean(colony[key])} onClick={() => { if (!busy) toggle(key) }}>{INSERTS[key]}</Toggle>)}
     </div>
   )
 }

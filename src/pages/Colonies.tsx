@@ -8,10 +8,10 @@ import { fmtDate, numText, parseNum, requireNum } from '../lib/format'
 import { Link, navigate } from '../lib/router'
 import { shareName, useShares, viewing } from '../lib/shares'
 import { supabase } from '../lib/supabase'
-import { FORMATION, INSERTS, insertsOf, REASONS } from '../lib/types'
+import { FORMATION, INSERT_COLOR, INSERT_TONE, INSERTS, REASONS } from '../lib/types'
 import { loadCardMites } from '../lib/varroa'
 import type { MitePoint } from '../lib/varroa'
-import type { Colony } from '../lib/types'
+import type { Colony, Insert } from '../lib/types'
 import { Badge, Button, cx, Empty, FormModal, Loaded, SearchField, Select, Tabs, TextField, toast, useForm } from '../components/ui'
 import { ColonyUsage } from './Pay'
 import { ApiaryManager } from './Apiaries'
@@ -24,17 +24,35 @@ import { Toggle } from '../components/Toggle'
 
 export function ColonyStatus({ colony: c }: { colony: Colony }) {
   if (c.status === 'archived') return <Badge tone="grey">Archiviert: {REASONS[c.archive_reason ?? ''] ?? 'ohne Grund'}</Badge>
-  return <><Badge tone="green">Aktiv</Badge>{c.is_split && <Badge>Ableger</Badge>}</>
+  return (
+    <>
+      <Badge tone="active">Aktiv</Badge>
+      {(Object.keys(INSERTS) as Insert[]).filter((k) => c[k]).map((k) => <Badge key={k} tone={INSERT_TONE[k]}>{INSERTS[k]}</Badge>)}
+    </>
+  )
 }
 
+/** Wirtschaftsvölker sind golden, Ableger grün, Archiviertes grau. Der Name steht immer dabei. */
+export const colonyKind = (c: Pick<Colony, 'is_split' | 'status'>) => ({
+  label: c.is_split ? 'Ableger' : 'Wirtschaftsvolk',
+  ...(c.status === 'archived' ? { band: 'bg-stone-500 text-white', tile: 'bg-white ring-stone-300' }
+    : c.is_split ? { band: 'bg-leaf text-white', tile: 'bg-split-soft ring-leaf' }
+      : { band: 'bg-honey-400 text-ink', tile: 'bg-hive-soft ring-honey-400' }),
+})
+
 export function ColonyCard({ colony: c, mites }: { colony: Colony; mites?: MitePoint[] }) {
+  const kind = colonyKind(c)
   return (
-    <Link to={`/voelker/${c.id}`} className="flex min-w-0 flex-col justify-between rounded-2xl bg-white p-4 ring-1 ring-honey-200 hover:ring-2 hover:ring-honey-500">
+    <Link to={`/voelker/${c.id}`} className={cx('flex min-w-0 flex-col overflow-hidden rounded-2xl ring-2 hover:ring-4', kind.tile)}>
+      <div className={cx('flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-2', kind.band)}>
+        <h3 className="min-w-0 text-xl font-extrabold [overflow-wrap:anywhere]">{c.name}</h3>
+        <span className="font-bold">{kind.label}</span>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
       <div className="flex min-w-0 items-end gap-3">
       <Hive colony={c} className="w-16 shrink-0" />
       <div className="min-w-0 flex-1 self-start">
-        <h3 className="text-xl font-extrabold [overflow-wrap:anywhere]">{c.name}</h3>
-        <div className="my-1.5 flex flex-wrap gap-1.5"><ColonyStatus colony={c} />{insertsOf(c).map((name) => <Badge key={name}>{name}</Badge>)}</div>
+        <div className="mb-1.5 flex flex-wrap gap-1.5"><ColonyStatus colony={c} /></div>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-[0.95rem] sm:gap-x-2 [&_dt]:text-ink-soft">
           <dt>Zargen</dt><dd className="font-bold">{c.boxes}</dd>
           <dt>Honigräume</dt><dd className="font-bold">{c.honey_supers}</dd>
@@ -44,6 +62,7 @@ export function ColonyCard({ colony: c, mites }: { colony: Colony; mites?: MiteP
       </div>
       </div>
       {mites && <div className="mt-3 border-t border-honey-200 pt-3"><MiteSpark points={mites} colony={c} /></div>}
+      </div>
     </Link>
   )
 }
@@ -176,8 +195,8 @@ export function ColonyForm({ colony, split, parents, onClose, onSaved }: {
       <div>
         <p className="mb-1 font-bold">Im Volk eingelegt</p>
         <div className="flex flex-wrap gap-2 [&>button]:min-w-[9.2rem]" role="group" aria-label="Im Volk eingelegt">
-          <Toggle on={f.queen_excluder} onClick={() => set('queen_excluder')(!f.queen_excluder)}>{INSERTS.queen_excluder}</Toggle>
-          <Toggle on={f.bee_escape} onClick={() => set('bee_escape')(!f.bee_escape)}>{INSERTS.bee_escape}</Toggle>
+          <Toggle color={INSERT_COLOR.queen_excluder} on={f.queen_excluder} onClick={() => set('queen_excluder')(!f.queen_excluder)}>{INSERTS.queen_excluder}</Toggle>
+          <Toggle color={INSERT_COLOR.bee_escape} on={f.bee_escape} onClick={() => set('bee_escape')(!f.bee_escape)}>{INSERTS.bee_escape}</Toggle>
         </div>
       </div>
       <TextField label="Königinnenjahr" decimal hint="Leer lassen, wenn unbekannt." value={f.queen} onChange={set('queen')} />

@@ -2,9 +2,9 @@ import { LuCheck } from 'react-icons/lu'
 import { Button, cx } from './ui'
 
 /** Großer Schalter, auch mit Handschuhen gut zu treffen */
-export const Toggle = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) => (
+export const Toggle = ({ on, onClick, color = 'bg-ink text-honey-50', children }: { on: boolean; onClick: () => void; color?: string; children: string }) => (
   <button type="button" aria-pressed={on} onClick={onClick}
-    className={cx('flex min-h-14 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-2 font-bold [overflow-wrap:anywhere]', on ? 'bg-ink text-honey-50' : 'bg-honey-100 hover:bg-honey-200')}>
+    className={cx('flex min-h-14 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-2 font-bold [overflow-wrap:anywhere]', on ? color : 'bg-honey-100 hover:bg-honey-200')}>
     {on && <LuCheck className="size-5 shrink-0" aria-hidden />}{children}
   </button>
 )

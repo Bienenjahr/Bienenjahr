@@ -22,7 +22,7 @@ export function MiteSpark({ points, colony }: { points: MitePoint[]; colony: Col
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="text-[0.95rem]"><span className="text-ink-soft">Varroa</span> <b>{fmtNum(last.value, 1)} pro Tag</b> <span className="text-sm text-ink-soft">am {fmtDate(last.date)}</span></p>
-        {verdict && verdict.tone !== 'green' && <Badge tone={verdict.tone}>{verdict.label}</Badge>}
+        {verdict && verdict.tone !== 'green' && <Badge tone={verdict.tone === 'red' ? 'alarm' : 'hive'}>{verdict.label}</Badge>}
       </div>
       {points.length > 1 && (
         <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 block w-full" role="img" aria-label={`Varroa-Verlauf der letzten 12 Monate, höchster Wert ${fmtNum(Math.max(...points.map((p) => p.value)), 1)} pro Tag`}>

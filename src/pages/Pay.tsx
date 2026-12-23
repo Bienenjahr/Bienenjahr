@@ -5,8 +5,8 @@ import { callFunction, q, useLoad } from '../lib/data'
 import { UserError } from '../lib/format'
 import { Link } from '../lib/router'
 import { supabase } from '../lib/supabase'
-import { PRICES, roleName } from '../lib/types'
-import { Badge, Button, Card, Loaded, Select, toast, useAction } from '../components/ui'
+import { PRICES, roleName, TIERS } from '../lib/types'
+import { Badge, Button, Card, cx, Loaded, Select, toast, useAction } from '../components/ui'
 import { Page } from '../components/Layout'
 
 const TEXT = {
@@ -42,7 +42,7 @@ export function RequestButton({ kind, variant = 'primary' }: { kind: 'pay' | 'pa
 
 /** Verbrauchsanzeige: bei Standard immer, bei den höheren Grenzen erst, wenn es eng wird */
 export function ColonyUsage({ active, always = false }: { active: number; always?: boolean }) {
-  const { limit, canAdmin } = useMe()
+  const { limit, canAdmin, isClub } = useMe()
   if (limit === null || (!always && limit > 5 && active < limit - 10)) return null
   const full = active >= limit
   return (
@@ -56,8 +56,8 @@ export function ColonyUsage({ active, always = false }: { active: number; always
       </div>
       {(full || (!always && !canAdmin)) && (
         <p className="mt-2 text-ink-soft">
-          {full && 'Archiviere ein Volk oder wechsle die Stufe, um weitere anzulegen. '}
-          {!always && <Link to="/test" className="font-bold text-ink underline decoration-honey-500 decoration-2 underline-offset-4">Stufen ansehen</Link>}
+          {full && (TIERS ? 'Archiviere ein Volk oder wechsle die Stufe, um weitere anzulegen. ' : `Archiviere ein Volk${isClub ? '' : ' oder frag den Zugang zu deinem Verein an'}, um weitere anzulegen. `)}
+          {!always && <Link to="/test" className="font-bold text-ink underline decoration-honey-500 decoration-2 underline-offset-4">{TIERS ? 'Stufen ansehen' : 'Mehr dazu'}</Link>}
         </p>
       )}
     </Card>
@@ -86,33 +86,33 @@ export function Pay() {
   // Nur höhere Stufen lassen sich anfragen. Admins behalten ihre Rolle, sonst verlöre der Verein seine Verwaltung.
   const canAsk = (key: Level) => (key === 'pay' ? role === 'standard' : key === 'pay2' ? role === 'standard' || role === 'pay' : key === 'unlimited' && limit !== null && !canAdmin)
   return (
-    <Page title="Stufen">
+    <Page title={TIERS ? 'Stufen' : 'Zugang'}>
       <Loaded state={state}>
         {(colonies) => limit === null ? (
           <Card className="flex items-center gap-4">
             <LuInfinity className="size-12 shrink-0 text-honey-500" aria-hidden />
-            <div><h2 className="text-xl font-extrabold">Unlimited ist aktiv</h2><p>Du kannst unbegrenzt viele Völker verwalten. Gerade sind es {colonies.length}.</p></div>
+            <div><h2 className="text-xl font-extrabold">{TIERS ? 'Unlimited ist aktiv' : 'Ohne Obergrenze'}</h2><p>Du kannst unbegrenzt viele Völker verwalten. Gerade sind es {colonies.length}.</p></div>
           </Card>
         ) : <ColonyUsage always active={colonies.length} />}
       </Loaded>
       <Card>
-        <h2 className="text-xl font-extrabold">In jeder Stufe dabei</h2>
+        <h2 className="text-xl font-extrabold">{TIERS ? 'In jeder Stufe dabei' : 'Immer dabei'}</h2>
         <Points list={ALL} />
       </Card>
-      <div className="grid gap-3 md:grid-cols-2">
-        {PLANS.map((p) => (
+      <div className={cx('grid gap-3', TIERS && 'md:grid-cols-2')}>
+        {PLANS.filter((p) => TIERS || p.key === 'standard').map((p) => (
           <Card key={p.key} className="flex flex-col">
             <div className="flex items-start justify-between gap-3">
               <div><h2 className="text-2xl font-black">{p.name}</h2><p className="text-ink-soft">{p.text}</p></div>
-              {role === p.key && <Badge tone="green">Deine Stufe</Badge>}
+              {role === p.key && <Badge tone="green">{TIERS ? 'Deine Stufe' : 'Deine Rolle'}</Badge>}
             </div>
-            <p className="mt-2 text-xl font-extrabold">{PRICES[p.key] ? <>{PRICES[p.key]} € <span className="text-base font-bold text-ink-soft">pro Monat</span></> : 'Kostenlos'}</p>
+            {TIERS && <p className="mt-2 text-xl font-extrabold">{PRICES[p.key] ? <>{PRICES[p.key]} € <span className="text-base font-bold text-ink-soft">pro Monat</span></> : 'Kostenlos'}</p>}
             <Points list={p.can} />
             {canAsk(p.key) && <div className="mt-auto pt-4">{isClub && <p className="mb-2 font-bold">Mit dem Wechsel endet dein Zugang zum Verein.</p>}<RequestButton kind={p.key as Exclude<Level, 'standard'>} variant={p.key === 'pay' ? 'primary' : 'soft'} /></div>}
           </Card>
         ))}
       </div>
-      <p className="text-ink-soft">Eine Anfrage ist unverbindlich und kostet nichts. Die Verwaltung der App meldet sich bei dir, bevor eine Stufe mit Preis beginnt.</p>
+      {TIERS && <p className="text-ink-soft">Eine Anfrage ist unverbindlich und kostet nichts. Die Verwaltung der App meldet sich bei dir, bevor eine Stufe mit Preis beginnt.</p>}
       <Card>
         <div className="flex items-start gap-3">
           <LuUsers className="mt-1 size-7 shrink-0 text-honey-500" aria-hidden />

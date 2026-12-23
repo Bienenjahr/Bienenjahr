@@ -148,16 +148,21 @@ export const STATES = [
   'Niedersachsen', 'Nordrhein-Westfalen', 'Rheinland-Pfalz', 'Saarland', 'Sachsen', 'Sachsen-Anhalt',
   'Schleswig-Holstein', 'Thüringen',
 ]
+/**
+ * Stufen Imker, Imker Plus und Unlimited anbieten? Zum Wiedereinschalten auf true setzen.
+ * Datenbank und Serverfunktionen kennen die Stufen weiterhin, sie sind nur nirgends mehr auswählbar.
+ */
+export const TIERS: boolean = false
 /** Rollen ohne festen Verein. Jeder Verein bringt über sein Kürzel zwei weitere mit, siehe roleOptions. */
 const BASE_ROLES = { standard: 'Standard', pay: 'Imker', pay2: 'Imker Plus', unlimited: 'Unlimited' }
 /** Alle vergebbaren Rollen, Vereinsrollen als "club:<Vereins-ID>" und "admin:<Vereins-ID>" */
-export const roleOptions = (clubs: Club[]): Record<string, string> => ({
-  ...BASE_ROLES, ...Object.fromEntries(clubs.flatMap((c) => [[`club:${c.id}`, c.short], [`admin:${c.id}`, `Admin ${c.short}`]])), global_admin: 'Global Admin',
+export const roleOptions = (clubs: Club[], tiers = TIERS): Record<string, string> => ({
+  ...(tiers ? BASE_ROLES : { standard: BASE_ROLES.standard }), ...Object.fromEntries(clubs.flatMap((c) => [[`club:${c.id}`, c.short], [`admin:${c.id}`, `Admin ${c.short}`]])), global_admin: 'Global Admin',
 })
 export const roleKey = (role: Role, club: string | null) => (role === 'club' || role === 'admin' ? `${role}:${club}` : role)
 export const splitRole = (key: string) => { const [role, club] = key.split(':'); return { role: role as Role, club: club ?? null } }
 export const roleName = (role: Role, club: string | null, clubs: Club[]) =>
-  roleOptions(clubs)[roleKey(role, club)] ?? 'Verein'
+  roleOptions(clubs, true)[roleKey(role, club)] ?? 'Verein'
 /** Höchstzahl aktiver Völker pro Person, null = unbegrenzt. Verbindlich prüft das die Datenbank (private.colony_limit). */
 const LIMITS: Record<Role, number | null> = { standard: 5, pay: 30, pay2: 65, unlimited: null, club: 60, admin: 60, global_admin: null }
 export const colonyLimit = (role: Role) => LIMITS[role]
@@ -169,6 +174,9 @@ export const FORMATION: Record<string, string> = { kunstschwarm: 'Kunstschwarm',
 export const REASONS: Record<string, string> = { dissolved: 'Aufgelöst', lost: 'Verlust' }
 /** Was gerade im Volk liegt und bei Bedarf an- und abgewählt wird */
 export const INSERTS = { queen_excluder: 'Absperrgitter', bee_escape: 'Bienenflucht' } as const
+/** Feste Farbe je Einlage, überall gleich */
+export const INSERT_TONE = { queen_excluder: 'water', bee_escape: 'peach' } as const
+export const INSERT_COLOR = { queen_excluder: 'bg-water text-water-ink ring-2 ring-inset ring-water-ink', bee_escape: 'bg-peach text-peach-ink ring-2 ring-inset ring-peach-ink' } as const
 export type Insert = keyof typeof INSERTS
 export const insertsOf = (c: Pick<Colony, Insert>) => (Object.keys(INSERTS) as Insert[]).filter((k) => c[k]).map((k) => INSERTS[k])
 export const BROOD: Record<string, string> = { geschlossen: 'Geschlossen', lueckenhaft: 'Lückenhaft', keine_brut: 'Keine Brut' }

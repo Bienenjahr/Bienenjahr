@@ -60,7 +60,7 @@ const MESSAGES: Record<string, string> = {
   signup_disabled: 'Die Registrierung ist geschlossen. Bitte lass dich einladen.',
   LAST_ADMIN: 'Das geht nicht: Du bist der letzte Admin. Mach zuerst jemand anderen zum Admin.',
   CLUB_REQUIRED: 'Bitte wähle für diese Rolle einen Verein aus.',
-  COLONY_LIMIT: 'Für dieses Konto sind keine weiteren aktiven Völker möglich. Archiviere ein Volk oder frag eine höhere Stufe an.',
+  COLONY_LIMIT: 'Für dieses Konto sind keine weiteren aktiven Völker möglich. Archiviere ein Volk, um Platz zu schaffen.',
   LAST_GLOBAL_ADMIN: 'Das geht nicht: Es muss mindestens ein aktiver Global Admin übrig bleiben.',
   GLOBAL_ONLY: 'Das kann nur ein Global Admin.',
   EMAIL_INVALID: 'Diese E-Mail-Adresse ist ungültig.',

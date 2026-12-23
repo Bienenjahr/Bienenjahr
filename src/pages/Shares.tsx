@@ -6,7 +6,7 @@ import { callFunction, q } from '../lib/data'
 import { navigate } from '../lib/router'
 import { shareName, useShares, viewing } from '../lib/shares'
 import type { Share } from '../lib/shares'
-import { helperLimit } from '../lib/types'
+import { helperLimit, TIERS } from '../lib/types'
 import { supabase } from '../lib/supabase'
 import { Badge, Button, Card, Check, confirmAction, Loaded, TextField, toast, useAction } from '../components/ui'
 
@@ -81,7 +81,7 @@ export function ShareSettings() {
             {open.map((s) => <Invitation key={s.id} share={s} onChanged={state.reload} />)}
             <div>
               <h3 className="flex items-center gap-2 text-lg font-extrabold"><LuUsers className="size-5 text-honey-500" aria-hidden /> Zusammen an meinen Völkern arbeiten</h3>
-              <p className="text-ink-soft">{max === 1 ? 'Eine weitere Person kann deine Völker sehen und die Stockkarten mit ausfüllen. Mit Imker Plus sind es 2, mit Unlimited bis zu 5.' : `${max === 2 ? '2' : 'Bis zu 5'} weitere Personen können deine Völker sehen und die Stockkarten mit ausfüllen.`} Die Grunddaten der Völker und deine eigenen Einträge ändern kannst nur du. Bestand, Einkaufsliste und Erinnerungen bleiben privat, deine Standorte auch, solange du sie nicht freigibst.</p>
+              <p className="text-ink-soft">{max === 1 ? 'Eine weitere Person kann deine Völker sehen und die Stockkarten mit ausfüllen.' + (TIERS ? ' Mit Imker Plus sind es 2, mit Unlimited bis zu 5.' : '') : `${max === 2 ? '2' : 'Bis zu 5'} weitere Personen können deine Völker sehen und die Stockkarten mit ausfüllen.`} Die Grunddaten der Völker und deine eigenen Einträge ändern kannst nur du. Bestand, Einkaufsliste und Erinnerungen bleiben privat, deine Standorte auch, solange du sie nicht freigibst.</p>
             </div>
             {out.length > 0 && (
               <ul>
