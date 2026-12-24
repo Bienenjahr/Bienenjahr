@@ -6,9 +6,11 @@ import { fmtDate, isoDay, UserError } from '../lib/format'
 import { webAddress } from '../lib/web'
 import { notifyMembers } from '../lib/notify'
 import { supabase } from '../lib/supabase'
-import type { News } from '../lib/types'
+import type { News, PollData } from '../lib/types'
 import { ClubSwitch } from '../components/ClubSwitch'
 import { NewsBody } from '../components/NewsBody'
+import { Poll } from '../components/Poll'
+import { pollResult } from '../lib/polls'
 import { Badge, Button, Card, Check, confirmAction, Empty, FormModal, Loaded, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 
 const expired = (n: News) => Boolean(n.valid_until && n.valid_until < isoDay())
@@ -66,6 +68,7 @@ export function Messages({ inClub = false }: { inClub?: boolean }) {
                   </div>
                 </div>
                 <NewsBody item={n} short />
+                {n.poll && <Poll item={n} />}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {n.valid_until && (expired(n) ? <Badge tone="grey">Abgelaufen am {fmtDate(n.valid_until)}</Badge> : <Badge>Gültig bis {fmtDate(n.valid_until)}</Badge>)}
                   {n.notified_at
@@ -88,10 +91,24 @@ function MessageForm({ item, reach, onClose, onSaved }: { item: News | null; rea
   const { f, set } = useForm({ title: item?.title ?? '', body: item?.body ?? '', until: item?.valid_until ?? '', notify: !item })
   const [links, setLinks] = useState((item?.links ?? []).map((l) => ({ key: crypto.randomUUID(), ...l })))
   const patch = (key: string, part: { label?: string; url?: string }) => setLinks(links.map((l) => (l.key === key ? { ...l, ...part } : l)))
+  const [poll, setPoll] = useState(Boolean(item?.poll))
+  const { f: p, set: setP } = useForm({ multiple: item?.poll?.multiple ?? false, named: item?.poll?.named ?? false, ends: item?.poll?.ends_on ?? '' })
+  const [options, setOptions] = useState((item?.poll?.options ?? ['', '']).map((text) => ({ key: crypto.randomUUID(), text })))
+  const votes = useLoad(async () => (item?.poll ? (await pollResult(item.id))?.voters ?? 0 : 0), [item?.id])
+  const locked = Boolean(item?.poll) && votes.data !== 0
+  const pollData = (): PollData | null => {
+    if (!poll) return null
+    const list = options.map((o) => o.text.trim()).filter(Boolean)
+    if (list.length < 2) throw new UserError('Eine Abstimmung braucht mindestens zwei Antworten.')
+    if (new Set(list.map((x) => x.toLowerCase())).size < list.length) throw new UserError('Zwei Antworten sind gleich. Bitte ändere eine davon.')
+    if (p.ends && p.ends < isoDay() && p.ends !== item?.poll?.ends_on) throw new UserError('Das Ende der Abstimmung liegt in der Vergangenheit.')
+    if (p.ends && f.until && p.ends > f.until) throw new UserError('Die Abstimmung kann nicht länger laufen, als die Nachricht gültig ist.')
+    return { options: list, multiple: p.multiple, named: p.named, ends_on: p.ends || null }
+  }
   const save = async () => {
     if (f.until && f.until < isoDay() && f.until !== item?.valid_until) throw new UserError('Das Ablaufdatum liegt in der Vergangenheit.')
     const row = {
-      title: f.title.trim(), body: f.body.trim(), valid_until: f.until || null,
+      title: f.title.trim(), body: f.body.trim(), valid_until: f.until || null, poll: pollData(),
       links: links.filter((l) => l.label.trim() || l.url.trim()).map((l) => {
         if (!l.url.trim()) throw new UserError(`Bitte gib für „${l.label.trim()}“ eine Adresse ein.`)
         const url = webAddress(l.url)
@@ -121,6 +138,30 @@ function MessageForm({ item, reach, onClose, onSaved }: { item: News | null; rea
           </div>
         ))}
         {links.length < 5 && <Button variant="soft" onClick={() => setLinks([...links, { key: crypto.randomUUID(), label: '', url: '' }])}><LuPlus className="size-5" /> Link hinzufügen</Button>}
+      </fieldset>
+      <fieldset className="grid gap-3">
+        <legend className="mb-2 font-bold">Abstimmung</legend>
+        {locked ? (
+          <p className="text-ink-soft">{votes.loading ? 'Abstimmung wird geprüft …' : 'Es wurde schon abgestimmt. Du kannst nur noch das Ende ändern.'}</p>
+        ) : <Check label="Abstimmung anhängen" checked={poll} onChange={setPoll} />}
+        {poll && !locked && (
+          <>
+            <p className="text-sm text-ink-soft">Schreibe die Frage oben in die Überschrift.</p>
+            {options.map((o, i) => (
+              <div key={o.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+                <TextField label={`Antwort ${i + 1}`} maxLength={100} placeholder={['z. B. Ja, ich bin dabei', 'z. B. Nein'][i] ?? ''} value={o.text} onChange={(text) => setOptions(options.map((x) => (x.key === o.key ? { ...x, text } : x)))} />
+                {options.length > 2 && <Button variant="ghost" className="px-0!" label={`Antwort ${i + 1} entfernen`} onClick={() => setOptions(options.filter((x) => x.key !== o.key))}><LuTrash2 className="size-5" /></Button>}
+              </div>
+            ))}
+            {options.length < 10 && <Button variant="soft" onClick={() => setOptions([...options, { key: crypto.randomUUID(), text: '' }])}><LuPlus className="size-5" /> Antwort hinzufügen</Button>}
+            <Check label="Mehrere Antworten erlauben" checked={p.multiple} onChange={setP('multiple')} />
+            <div>
+              <Check label="Admins sehen, wer wie abgestimmt hat" checked={p.named} onChange={setP('named')} />
+              <p className="text-sm text-ink-soft">{p.named ? 'Das steht vor dem Abstimmen dabei.' : 'Ohne Haken ist die Abstimmung geheim: Alle sehen nur die Summen.'}</p>
+            </div>
+          </>
+        )}
+        {poll && <TextField label="Abstimmen bis" type="date" hint="Leer lassen, wenn es kein festes Ende gibt." value={p.ends} onChange={setP('ends')} />}
       </fieldset>
       <TextField label="Gültig bis" type="date" hint="Danach verschwindet die Nachricht von der Startseite. Leer lassen, wenn sie unbegrenzt stehen bleiben soll." value={f.until} onChange={set('until')} />
       {item

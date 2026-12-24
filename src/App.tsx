@@ -16,6 +16,7 @@ import { ColonyDetail } from './pages/ColonyDetail'
 import { Club } from './pages/Club'
 import { OrderDetail } from './pages/OrderDetail'
 import { Admin, MemberDetail } from './pages/Admin'
+import { NewsDetail } from './pages/NewsDetail'
 import { Notifications } from './pages/Notifications'
 import { signOut } from './lib/push'
 import { RecordBook } from './pages/RecordBook'
@@ -89,6 +90,7 @@ function Routes() {
     if (section === 'hilfe' && id === 'entwurf' && sub) return <GlossaryDraft key={sub} id={sub} />
     if (section === 'hilfe') return id === 'frage' && sub ? <QuestionDetail key={sub} id={sub} /> : <Help />
     if (section === 'verein' && club) return id === 'bestellung' && sub ? <OrderDetail key={sub} id={sub} /> : <Club key={`${club.id}/${id}`} start={id === 'links' || id === 'schwarm' || id === 'nachrichten' ? id : undefined} />
+    if (section === 'nachricht' && id) return <NewsDetail key={id} id={id} />
     if (section === 'verwaltung' && isAdminRole(role) && !adminMode) return <AdminModeOff />
     if (section === 'verwaltung' && adminMode) return id === 'nachrichten' || ((id === 'rechtliches' || id === 'vereine' || id === 'zustand') && role === 'global_admin') ? <Admin tab={id} /> : id ? <MemberDetail key={id} id={id} /> : <Admin tab="mitglieder" />
     return (

@@ -258,7 +258,7 @@ serve(async ({ type, id, kind }, caller) => {
   } else if (type === "news") {
     if (row.valid_until && row.valid_until < new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(/* @__PURE__ */ new Date())) return { sent: 0 };
     to = await recipients("notify_news", row.club_id);
-    message = { title: row.title, body: short(row.body), path: "/" };
+    message = row.poll ? { title: `Abstimmung: ${row.title}`, body: short(row.body), path: `/nachricht/${row.id}` } : { title: row.title, body: short(row.body), path: "/" };
   } else if (type === "event") {
     to = await recipients("notify_events", row.club_id);
     const when = day(row.event_date) + (row.event_time ? `, ${row.event_time.slice(0, 5)} Uhr` : "");

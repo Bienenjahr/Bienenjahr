@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LuCalendarDays, LuPencil, LuShoppingBasket, LuSiren, LuUsers } from 'react-icons/lu'
+import { LuCalendarDays, LuPencil, LuShoppingBasket, LuSiren, LuUsers, LuVote } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { q, useLoad } from '../lib/data'
 import { fmtDate, fmtDateTime, isoDay } from '../lib/format'
@@ -11,6 +11,8 @@ import { supabase } from '../lib/supabase'
 import type { ClubEvent, Colony, FeedOrder, News, SwarmReport } from '../lib/types'
 import { Button, Card, Empty, Loaded } from '../components/ui'
 import { NewsBody } from '../components/NewsBody'
+import { Poll } from '../components/Poll'
+import { openPolls } from '../lib/polls'
 import { Bell, Page } from '../components/Layout'
 import { PendingShares } from './Shares'
 import { DueReminders } from './Reminders'
@@ -68,21 +70,25 @@ function ColonyNumbers({ list }: { list: Colony[] }) {
 function ClubSummary() {
   const { club } = useMe()
   const state = useLoad(() => cached(`clubSummary/${club!.id}`, async () => {
-    const [events, orders, swarms] = await Promise.all([
+    const [events, orders, swarms, polls] = await Promise.all([
       q<ClubEvent[]>(supabase.from('events').select('*').eq('club_id', club!.id).gte('event_date', isoDay()).order('event_date').order('event_time').limit(2)),
       q<FeedOrder[]>(supabase.from('feed_orders').select('*').eq('club_id', club!.id).eq('status', 'open').gte('deadline', new Date().toISOString()).order('deadline').limit(3)),
       q<SwarmReport[]>(supabase.from('swarm_reports').select('*').eq('club_id', club!.id).is('taken_at', null).order('created_at', { ascending: false }).limit(3)),
+      openPolls(club!.id),
     ])
-    return { events, orders, swarms }
+    return { events, orders, swarms, polls }
   }), [club!.id])
   return (
     <section className="grid gap-3">
       <h2 className="text-2xl font-extrabold">{club!.name}</h2>
       <Loaded state={state} text="Vereinstermine werden geladen …">
-        {({ events, orders, swarms }) => (
+        {({ events, orders, swarms, polls = [] }) => (
           <Card className="py-1!">
             {swarms.map((s) => (
               <SummaryRow key={s.id} to="/verein/schwarm" icon={<LuSiren className="size-6 text-alarm" />} title="Schwarm gemeldet" text={s.location} />
+            ))}
+            {polls.map((n) => (
+              <SummaryRow key={n.id} to={`/nachricht/${n.id}`} icon={<LuVote className="size-6" />} title={n.title} text={`Abstimmung${n.poll?.ends_on ? ` bis ${fmtDate(n.poll.ends_on)}` : ''}, deine Stimme fehlt noch`} />
             ))}
             {events.map((e) => (
               <SummaryRow key={e.id} to="/verein" onOpen={() => { clubTab.current = 'termine' }} icon={<LuCalendarDays className="size-6" />} title={e.title}
@@ -92,7 +98,7 @@ function ClubSummary() {
               <SummaryRow key={o.id} to={`/verein/bestellung/${o.id}`} onOpen={() => { clubTab.current = 'bestellungen' }} icon={<LuShoppingBasket className="size-6" />}
                 title={o.title} text={`Bestellen bis ${fmtDateTime(o.deadline)}`} />
             ))}
-            {!events.length && !orders.length && !swarms.length && <p className="py-4 text-ink-soft">Gerade steht kein Termin und keine Bestellung an.</p>}
+            {!events.length && !orders.length && !swarms.length && !polls.length && <p className="py-4 text-ink-soft">Gerade steht kein Termin und keine Bestellung an.</p>}
           </Card>
         )}
       </Loaded>
@@ -134,6 +140,7 @@ function NewsFeed() {
                 <h3 className="text-xl font-extrabold [overflow-wrap:anywhere]">{n.title}</h3>
                 <time className="text-sm text-ink-soft">{fmtDate(n.created_at)}</time>
                 <NewsBody item={n} />
+                {n.poll && <Poll item={n} />}
               </Card>
             ))}
             {list.length > limit && <Button variant="soft" onClick={() => setLimit(limit + 10)}>Ältere anzeigen</Button>}

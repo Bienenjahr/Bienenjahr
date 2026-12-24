@@ -4,6 +4,7 @@ import { supabase } from './supabase'
 import { q } from './data'
 import { errorText } from './format'
 import { isNetworkError, setSyncUser } from './offline'
+import { pushState } from './push'
 import { kvDelete, kvDeleteAll, kvGet, kvSet } from './store'
 import { colonyLimit } from './types'
 import type { Club, Profile, Role } from './types'
@@ -107,6 +108,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', back)
     return () => document.removeEventListener('visibilitychange', back)
   }, [refresh])
+
+  // Gleich nach dem Anmelden die Mitteilungen dieses Geräts wieder einschalten, wenn sie an waren
+  const signedIn = account !== null && account.profile.id === userId && account.profile.status === 'active'
+  useEffect(() => { if (signedIn) pushState().catch(() => undefined) }, [signedIn, userId])
 
   // Global Admins wählen, welchen Verein sie gerade ansehen. Alle anderen haben höchstens einen, den die Datenbank vorgibt.
   const [picked, setPicked] = useState(() => { try { return localStorage.getItem('verein') ?? '' } catch { return '' } })

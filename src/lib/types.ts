@@ -20,7 +20,21 @@ export interface Profile {
 export interface Notice { id: string; title: string; body: string; path: string; read_at: string | null; created_at: string }
 export interface Club { id: string; name: string; short: string }
 export interface NewsLink { label: string; url: string }
-export interface News { id: string; title: string; body: string; links: NewsLink[]; valid_until: string | null; notified_at: string | null; created_at: string }
+/** An eine Nachricht angehängte Abstimmung. Stimmen verweisen auf die Stelle in options. */
+export interface PollData { options: string[]; multiple: boolean; named: boolean; ends_on: string | null }
+export interface PollResult {
+  news_id: string
+  /** null: noch nicht sichtbar */
+  counts: number[] | null
+  voters: number
+  members: number | null
+  mine: number[] | null
+  can_vote: boolean
+  is_open: boolean
+  /** Geheime Abstimmung mit weniger als drei Stimmen */
+  waiting: boolean
+}
+export interface News { poll?: PollData | null; club_id?: string; id: string; title: string; body: string; links: NewsLink[]; valid_until: string | null; notified_at: string | null; created_at: string }
 export interface Colony {
   id: string
   created_at: string

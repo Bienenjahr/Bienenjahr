@@ -51,6 +51,9 @@ export const orNull = (s: string) => s.trim() || null
 export class UserError extends Error {}
 
 const MESSAGES: Record<string, string> = {
+  POLL_LOCKED: 'Es wurde schon abgestimmt. Du kannst nur noch das Enddatum ändern.',
+  POLL_CLOSED: 'Diese Abstimmung ist beendet.',
+  POLL_CHOICE: 'Bitte prüfe deine Auswahl.',
   invalid_credentials: 'E-Mail oder Passwort stimmt nicht.',
   email_not_confirmed: 'Bitte bestätige zuerst deine E-Mail-Adresse. Den Link findest du in deinem Postfach.',
   user_already_exists: 'Für diese E-Mail-Adresse gibt es schon ein Konto. Melde dich an oder setze dein Passwort zurück.',
