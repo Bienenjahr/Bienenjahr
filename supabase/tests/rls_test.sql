@@ -803,4 +803,15 @@ select t.eq('Königin nachgetragen','select * from public.colonies where id=t.v(
 reset role; set local role anon;
 select t.deny('ohne Anmeldung kein Vereinigen',t.un(array[1,2],1,1));
 reset role;
+
+-- Statistik für Global Admins
+alter table public.user_roles disable trigger user; update public.user_roles set role='global_admin' where user_id=t.u(1); alter table public.user_roles enable trigger user; update public.profiles set status='active' where id in (t.u(1),t.u(2));
+delete from private.stats; select private.refresh_stats(true);
+select t.login(1); set local role authenticated;
+select t.eq('Statistik: Global Admin sieht genaue Zahlen','select 1 where (public.app_stats()->>''exact'')::boolean and (public.app_stats()->''values''->>''voelker'')::int = (select count(*) from public.colonies where status=''active'')',1);
+select t.eq('Statistik: Global Admin sieht, was verborgen ist','select 1 where not public.app_stats()->''public'' ? ''honig_2026'' and public.app_stats()->''public'' ? ''mitglieder''',1);
+reset role; select t.login(2); set local role authenticated;
+select t.eq('Statistik: Vereins-Admin bekommt nichts Genaues','select 1 where not public.app_stats() ? ''exact'' and not public.app_stats() ? ''public'' and not public.app_stats()->''values'' ? ''ableger''',1);
+select t.deny('Statistik: Einzelwerte gesperrt','select * from private.stat_entries()');
+reset role;
 rollback;
