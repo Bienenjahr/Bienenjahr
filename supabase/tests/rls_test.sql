@@ -766,4 +766,41 @@ select t.deny('ohne Anmeldung keine Stimme','select public.vote_poll(t.u(1),arra
 reset role; select t.login(2); set local role authenticated;
 select t.rows('Nachricht löschen','delete from public.news where id=t.u(1)',1);
 reset role; select t.eq('Stimmen mit gelöscht','select * from public.poll_votes where news_id=t.u(1)',0);
+
+-- Völker vereinigen, mehrere auf einmal
+reset role; alter table public.user_roles disable trigger user; update public.user_roles set role='club', club_id=t.u(1) where user_id in (t.u(3),t.u(6)); alter table public.user_roles enable trigger user;
+create function t.v(n int) returns uuid language sql immutable as $$ select ('00000000-0000-4000-9000-00000000000' || n)::uuid $$;
+insert into public.colonies(id,owner_id,name,boxes,is_split,queen_year) values (t.v(1),t.u(3),'WV 1',2,false,2024),(t.v(2),t.u(3),'Abl A',1,true,2026),(t.v(3),t.u(3),'Abl B',1,true,null),(t.v(4),t.u(3),'Abl C',1,true,2025),(t.v(5),t.u(3),'Abl D',1,true,2026),(t.v(6),t.u(6),'fremd',1,false,2025);
+create function t.un(ids int[], z int, k int, o date default current_date, boxes int default 2, nm text default 'Neu', split boolean default false) returns text language sql immutable as $$
+  select format('select public.unite_colonies(%L::uuid[],%L,%L,%L,%s,1,%L,%L)', (select array_agg(t.v(i)) from unnest(ids) i), t.v(z), case when k is not null then t.v(k) end, o, boxes, nm, split) $$;
+select t.login(3); set local role authenticated;
+select t.deny('Vereinigen mit fremdem Volk',t.un(array[1,6],1,1));
+select t.deny('Vereinigen in fremdes Volk',t.un(array[1,6],6,1));
+select t.deny('nur ein Volk',t.un(array[1],1,1));
+select t.deny('doppelt genannt',t.un(array[1,1],1,1));
+select t.deny('Ziel nicht dabei',t.un(array[1,2],3,1));
+select t.deny('Königin nicht dabei',t.un(array[1,2],1,3));
+select t.deny('ohne Namen',t.un(array[1,2],1,1,current_date,2,' '));
+select t.deny('zu viele Zargen',t.un(array[1,2],1,1,current_date,21));
+select t.deny('Datum in der Zukunft',t.un(array[1,2],1,1,current_date+9));
+select t.deny('Wirtschaftsvolk wird kein Ableger',t.un(array[1,2],1,1,current_date,2,'x',true));
+select t.eq('nach Ablehnungen nichts verändert','select * from public.colonies where owner_id=t.u(3) and name like ''Abl%'' and status=''active''',4);
+insert into public.queen_changes(colony_id,changed_on,queen_year,origin) values (t.v(2),current_date-5,2026,'eigene Nachzucht');
+select public.unite_colonies(array[t.v(2),t.v(1)],t.v(1),t.v(2),current_date,3,1,'WV 1',false,'Zeitung');
+select t.eq('Ableger zugesetzt, Königin kommt mit','select * from public.colonies where id=t.v(1) and queen_year=2026 and boxes=3 and honey_supers=1 and not is_split and status=''active''',1);
+select t.eq('Herkunft der Königin übernommen','select * from public.queen_changes where colony_id=t.v(1) and queen_year=2026 and origin like ''aus „Abl A“%(eigene Nachzucht)''',1);
+select t.eq('Ableger im Archiv','select * from public.colonies where id=t.v(2) and status=''archived'' and merged_into=t.v(1)',1);
+select t.eq('Eintrag auf beiden Stockkarten','select * from public.hive_inspections where colony_id in (t.v(1),t.v(2)) and notes=''Zeitung'' and actions like ''%Es bleibt die Königin aus „Abl A“ (2026).''',2);
+select t.deny('archiviertes Volk nicht noch einmal',t.un(array[1,2],1,1));
+select public.unite_colonies(array[t.v(3),t.v(4),t.v(5)],t.v(4),t.v(3),current_date-1,2,0,'Drei zusammen',false);
+select t.eq('drei Ableger werden ein Wirtschaftsvolk','select * from public.colonies where id=t.v(4) and name=''Drei zusammen'' and not is_split and promoted_on=current_date-1',1);
+select t.eq('Königin ohne Jahr: altes Jahr verschwindet','select * from public.colonies where id=t.v(4) and queen_year is null',1);
+select t.eq('beide anderen im Archiv','select * from public.colonies where merged_into=t.v(4) and status=''archived''',2);
+select public.unite_colonies(array[t.v(4),t.v(1)],t.v(1),null,current_date+1,3,1,'WV 1',false,null,current_date+7);
+select t.eq('Königin offen: Jahr leer, Erinnerung da','select c.id from public.colonies c join public.reminders r on r.colony_id=c.id where c.id=t.v(1) and c.queen_year is null and r.due_on=current_date+7',1);
+insert into public.queen_changes(colony_id,changed_on,queen_year) values (t.v(1),current_date+2,2026);
+select t.eq('Königin nachgetragen','select * from public.colonies where id=t.v(1) and queen_year=2026',1);
+reset role; set local role anon;
+select t.deny('ohne Anmeldung kein Vereinigen',t.un(array[1,2],1,1));
+reset role;
 rollback;

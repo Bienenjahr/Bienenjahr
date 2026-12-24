@@ -157,7 +157,7 @@ export async function buildHivePdf(d: HivePdfInput): Promise<Uint8Array> {
       const queens = d.queens.filter((x) => x.colony_id === c.id), mites = d.mites.filter((x) => x.colony_id === c.id)
       if (queens.length) {
         heading('Umweiselungen')
-        queens.forEach((x) => row(fmtDate(x.changed_on), [`Königin ${x.queen_year}`, x.origin, x.note].filter(Boolean).join(', ')))
+        queens.forEach((x) => row(fmtDate(x.changed_on), [x.queen_year ? `Königin ${x.queen_year}` : 'Königin, Jahr unbekannt', x.origin, x.note].filter(Boolean).join(', ')))
       }
       const treatments = d.treatments.filter((x) => x.colony_id === c.id)
       if (treatments.length) {

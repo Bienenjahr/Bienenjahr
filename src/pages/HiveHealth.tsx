@@ -158,7 +158,7 @@ export function Queen({ colony, onChanged }: { colony: Colony; onChanged: () => 
             <>
               <Card>
                 <p className="text-ink-soft">Aktuelle Königin</p>
-                <p className="text-2xl font-black"><QueenYear year={list[0]?.queen_year ?? colony.queen_year} /></p>
+                <p className="text-2xl font-black"><QueenYear year={list[0] ? list[0].queen_year : colony.queen_year} /></p>
                 <p className="text-ink-soft">{list[0] ? `Eingesetzt am ${fmtDate(list[0].changed_on)}` : 'Bisher keine Umweiselung eingetragen'}</p>
               </Card>
               {list.length > 0 && (
@@ -168,7 +168,7 @@ export function Queen({ colony, onChanged }: { colony: Colony; onChanged: () => 
                       <li key={x.id} className="flex items-center gap-3 border-b border-honey-200 py-3 last:border-0">
                         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                           <p className="font-extrabold">Umgeweiselt am {fmtDate(x.changed_on)}</p>
-                          <p>Neue Königin <QueenYear year={x.queen_year} />{x.origin && `, ${x.origin}`}</p>
+                          <p>Neue Königin{x.queen_year ? ' ' : ', Jahr '}<QueenYear year={x.queen_year} />{x.origin && `, ${x.origin}`}</p>
                           {x.note && <p className="whitespace-pre-line text-ink-soft">{x.note}</p>}
                           <Author by={x.created_by} />
                         </div>
@@ -189,7 +189,7 @@ export function Queen({ colony, onChanged }: { colony: Colony; onChanged: () => 
 
 function QueenForm({ colony, item, onClose, onSaved }: { colony: Colony; item: QueenChange | null; onClose: () => void; onSaved: () => void }) {
   const thisYear = new Date().getFullYear()
-  const { f, set } = useForm({ date: item?.changed_on ?? isoDay(), year: String(item?.queen_year ?? thisYear), origin: item?.origin ?? '', note: item?.note ?? '' })
+  const { f, set } = useForm({ date: item?.changed_on ?? isoDay(), year: item ? String(item.queen_year ?? '') : String(thisYear), origin: item?.origin ?? '', note: item?.note ?? '' })
   const draft = useRef(crypto.randomUUID())
   const save = async () => {
     const row = { changed_on: f.date, queen_year: requireNum(f.year, 'Schlupfjahr', { min: 2000, max: thisYear, int: true }), origin: orNull(f.origin), note: orNull(f.note) }

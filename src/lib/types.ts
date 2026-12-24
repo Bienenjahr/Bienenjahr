@@ -114,7 +114,7 @@ export const ACIDS: Record<Acid, { name: string; products: string[]; methods: st
     methods: ['Träufeln', 'Sprühen', 'Verdampfen', 'Sonstiges'],
   },
 }
-export interface QueenChange { id: string; colony_id: string; changed_on: string; queen_year: number; origin: string | null; note: string | null; created_by?: string | null }
+export interface QueenChange { id: string; colony_id: string; changed_on: string; queen_year: number | null; origin: string | null; note: string | null; created_by?: string | null }
 export interface HiveChange { dir: 'in' | 'out'; item: string; qty: number; note: string | null }
 export interface Harvest {
   created_by?: string | null

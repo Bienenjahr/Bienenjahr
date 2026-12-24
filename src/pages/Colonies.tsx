@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LuBookOpenCheck, LuDroplets, LuFileText, LuListChecks, LuMapPin, LuPlus } from 'react-icons/lu'
+import { LuBookOpenCheck, LuCombine, LuDroplets, LuFileText, LuListChecks, LuMapPin, LuPlus } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { escapeDays, escapeLate, loadApiaries, loadColonies, loadColoniesOf, loadSitesOf, sortColonies } from '../lib/colonies'
 import { useOnSynced, useSync, withPending } from '../lib/offline'
@@ -15,6 +15,7 @@ import type { Colony, Insert } from '../lib/types'
 import { Badge, Button, cx, Empty, FormModal, Loaded, SearchField, Select, Tabs, TextField, toast, useForm } from '../components/ui'
 import { ColonyUsage } from './Pay'
 import { ApiaryManager } from './Apiaries'
+import { MergeDialog } from './Merge'
 import { groupByApiary } from './QuickEntry'
 import { PdfExport } from './PdfExport'
 import { Page } from '../components/Layout'
@@ -108,6 +109,7 @@ export function Colonies() {
   const ids = state.data?.map((c) => c.id) ?? []
   const mites = useLoad(() => loadCardMites(owner, ids), [owner, ids.join()])
   const [managing, setManaging] = useState(false)
+  const [merging, setMerging] = useState(false)
   useOnSynced(state.reload)
   const active = state.data?.filter((c) => c.status === 'active').length ?? 0
   // Bei erreichtem Limit direkt zur Erklärung statt erst nach dem Ausfüllen eine Absage
@@ -129,6 +131,7 @@ export function Colonies() {
         <div className="grid grid-cols-2 gap-3">
           <Button variant="soft" className="px-2!" onClick={() => navigate('/voelker/bestandsbuch')}><LuBookOpenCheck className="size-5" /> Bestandsbuch</Button>
           <Button variant="soft" className="px-2!" onClick={() => navigate('/voelker/honig')}><LuDroplets className="size-5" /> Honig</Button>
+          {active > 1 && <Button variant="soft" className="col-span-2 px-2!" onClick={() => setMerging(true)}><LuCombine className="size-5" /> Völker vereinigen</Button>}
         </div>
       )}
       <div className="flex gap-3">
@@ -163,6 +166,7 @@ export function Colonies() {
         }}
       </Loaded>
       {managing && sites.data && <ApiaryManager apiaries={sites.data} colonies={state.data ?? []} onClose={() => setManaging(false)} onChanged={() => { sites.reload(); state.reload() }} />}
+      {merging && state.data && <MergeDialog colonies={state.data} onClose={() => setMerging(false)} onMerged={(id) => navigate(`/voelker/${id}`)} />}
       {pdf && <PdfExport colonies={pdf} family={state.data ?? []} owner={other && shareName(other)} onClose={() => setPdf(null)} />}
       {form && (
         <ColonyForm split={form === 'split'} parents={state.data?.filter((c) => c.status === 'active') ?? []}

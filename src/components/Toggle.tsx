@@ -23,13 +23,13 @@ function ColonyToggle({ colony, on, onClick }: { colony: Pick<Colony, 'name' | '
 }
 
 /** Auswahl mehrerer Völker mit „Alle“ */
-export function PickMany({ title, items, picked, onChange }: { title: string; items: Pick<Colony, 'id' | 'name' | 'is_split' | 'status'>[]; picked: string[]; onChange: (ids: string[]) => void }) {
+export function PickMany({ title, items, picked, onChange, all: offerAll = true }: { all?: boolean; title: string; items: Pick<Colony, 'id' | 'name' | 'is_split' | 'status'>[]; picked: string[]; onChange: (ids: string[]) => void }) {
   const ids = items.map((c) => c.id), all = ids.every((i) => picked.includes(i))
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h3 className="min-w-0 font-bold [overflow-wrap:anywhere]">{title}</h3>
-        {ids.length > 1 && <Button variant="ghost" onClick={() => onChange(all ? picked.filter((p) => !ids.includes(p)) : [...new Set([...picked, ...ids])])}>{all ? 'Keine' : 'Alle'}</Button>}
+        {offerAll && ids.length > 1 && <Button variant="ghost" onClick={() => onChange(all ? picked.filter((p) => !ids.includes(p)) : [...new Set([...picked, ...ids])])}>{all ? 'Keine' : 'Alle'}</Button>}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {items.map((c) => <ColonyToggle key={c.id} colony={c} on={picked.includes(c.id)} onClick={() => onChange(picked.includes(c.id) ? picked.filter((p) => p !== c.id) : [...picked, c.id])} />)}
