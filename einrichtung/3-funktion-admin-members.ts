@@ -68,7 +68,30 @@ async function removeDraftPhotos(folder) {
   for (const path of names) if (!check(await db.from("glossary_entries").select("id").contains("blocks", JSON.stringify([{ path }])).limit(1)).length) unused.push(path);
   for (let i = 0; i < unused.length; i += 100) check(await db.storage.from("glossary").remove(unused.slice(i, i + 100)));
 }
+async function removeAccount(id, retry) {
+  check(await db.from("profiles").update({ status: "blocked" }).eq("id", id).select().single());
+  try {
+    await removeFiles("avatars", id);
+    await removeFiles("hive-photos", id);
+    await removeFiles("ads", id);
+    await removeDraftPhotos(id);
+    check(await db.auth.admin.deleteUser(id));
+  } catch (e) {
+    if (retry) await db.from("profiles").update({ status: "active" }).eq("id", id);
+    throw e;
+  }
+}
 serve(async (body, caller) => {
+  if (body.action === "delete_self") {
+    const { user } = check(await db.auth.admin.getUserById(caller.id));
+    if (!(Date.now() - Date.parse(user?.last_sign_in_at ?? "") < 5 * 6e4)) throw new Fail("LOGIN_AGAIN", 403);
+    if (caller.role === "admin") {
+      const others = check(await db.from("user_roles").select("user_id").eq("role", "admin").eq("club_id", caller.club)).map((r) => r.user_id).filter((x) => x !== caller.id);
+      if (!check(await db.from("profiles").select("id").eq("status", "active").in("id", others)).length) throw new Fail("LAST_ADMIN", 409);
+    }
+    await removeAccount(caller.id, true);
+    return { ok: true };
+  }
   if (!isAdmin(caller.role)) throw new Fail("42501", 403);
   if (body.action === "invite") {
     const { email, full_name, role } = body;
@@ -100,11 +123,7 @@ serve(async (body, caller) => {
     return { ok: true };
   }
   if (body.action === "delete") {
-    check(await db.from("profiles").update({ status: "blocked" }).eq("id", id).select().single());
-    await removeFiles("avatars", id);
-    await removeFiles("hive-photos", id);
-    await removeDraftPhotos(id);
-    check(await db.auth.admin.deleteUser(id));
+    await removeAccount(id, false);
     return { ok: true };
   }
   throw new Fail("BAD_REQUEST");

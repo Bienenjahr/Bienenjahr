@@ -51,6 +51,7 @@ export const orNull = (s: string) => s.trim() || null
 export class UserError extends Error {}
 
 const MESSAGES: Record<string, string> = {
+  LOGIN_AGAIN: 'Bitte gib dein Passwort noch einmal ein.',
   AD_CLUB: 'Du bist in keinem Verein. Wähle „Alle in der App“.',
   POLL_LOCKED: 'Es wurde schon abgestimmt. Du kannst nur noch das Enddatum ändern.',
   POLL_CLOSED: 'Diese Abstimmung ist beendet.',

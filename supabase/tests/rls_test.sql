@@ -866,4 +866,18 @@ reset role; update public.profiles set status='blocked' where id=t.u(3); select 
 reset role; select t.login(3); set local role authenticated; select t.eq('Gesperrte sehen keine Anzeigen','select * from public.ads',0); select t.deny('Gesperrte inserieren nicht',t.ad(7,'app'));
 reset role; set local role anon; select t.deny('Anzeigen ohne Anmeldung gesperrt','select * from public.ads'); select t.deny('Meldungen ohne Anmeldung gesperrt','select * from public.ad_reports');
 reset role;
+
+-- Konto löschen: alles Eigene verschwindet, Gemeinsames bleibt ohne Namen
+alter table public.user_roles disable trigger user; update public.user_roles set role='club', club_id=t.u(1) where user_id in (t.u(3),t.u(6)); alter table public.user_roles enable trigger user; update public.profiles set status='active';
+delete from public.ads; delete from public.poll_votes;
+insert into public.colonies(id,owner_id,name) values (t.v(7),t.u(3),'weg'),(t.v(8),t.u(3),'weg 2'); update public.colonies set status='archived', archive_reason='merged', merged_into=t.v(8) where id=t.v(7);
+insert into public.hive_inspections(colony_id,inspected_on,created_by) values (t.v(8),current_date,t.u(3)); insert into public.honey_harvests(colony_id,harvested_on,amount_kg) values (t.v(8),current_date,5);
+insert into public.ads(owner_id,title,body,category,price_kind,price,scope,phone) values (t.u(3),'weg','b','Geräte','fixed',1,'app','12345');
+insert into public.honey_lots(id,owner_id,honey_type,harvest_year,containers,kg_each,state) values (t.v(1),t.u(3),'Raps',2026,1,10,'fest'); insert into public.honey_jars(id,owner_id,lot_id,rest_lot_id,honey_type,harvest_year,jar_g,filled,stock) values (t.v(2),t.u(3),t.v(1),t.v(1),'Raps',2026,500,5,5);
+insert into public.honey_sales(id,owner_id,kind,sold_on,amount) values (t.v(3),t.u(3),'verkauf',current_date,5); insert into public.honey_sale_items(sale_id,owner_id,jars_id,honey_type,harvest_year,jar_g,quantity,amount) values (t.v(3),t.u(3),t.v(2),'Raps',2026,500,1,5);
+delete from auth.users where id=t.u(3);
+select t.eq('Konto weg: Honiglager auch','select id from public.honey_lots where owner_id=t.u(3) union all select id from public.honey_jars where owner_id=t.u(3) union all select id from public.honey_sales where owner_id=t.u(3)',0);
+select t.eq('Konto weg: keine eigenen Daten übrig','select id from public.profiles where id=t.u(3) union all select user_id from public.user_roles where user_id=t.u(3) union all select id from public.colonies where owner_id=t.u(3) union all select id from public.hive_inspections where colony_id=t.v(8) union all select id from public.ads where owner_id=t.u(3)',0);
+alter table public.user_roles disable trigger user; update public.user_roles set role='club', club_id=t.u(1) where role='global_admin'; update public.user_roles set role='global_admin' where user_id=t.u(1); alter table public.user_roles enable trigger user;
+select t.deny('letzter Global Admin kann sich nicht löschen','update public.profiles set status=''blocked'' where id=t.u(1)');
 rollback;

@@ -92,3 +92,10 @@ export async function signOut() {
   await detach().catch(() => undefined)
   await q(supabase.auth.signOut({ scope: 'local' }).then(({ error }: { error: unknown }) => ({ data: null, error })))
 }
+
+/** Nach dem Löschen des Kontos: Auf diesem Gerät bleibt nichts davon zurück. Der Server kennt das Konto schon nicht mehr. */
+export async function forgetAccount(id: string) {
+  setWish(id, false)
+  if (supported) await current().then((sub) => sub?.unsubscribe()).catch(() => undefined)
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined)
+}

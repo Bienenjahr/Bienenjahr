@@ -284,8 +284,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   )
 }
 /** Standardformular im Dialog: speichert, meldet Fehler im Dialog, schließt bei Erfolg */
-export function FormModal({ title, submit = 'Speichern', cancel = 'Abbrechen', onSave, onClose, children }: {
-  title: string; submit?: string; cancel?: string; onSave: () => Promise<unknown>; onClose: () => void; children: ReactNode
+export function FormModal({ title, danger, submit = 'Speichern', cancel = 'Abbrechen', onSave, onClose, children }: {
+  title: string; danger?: boolean; submit?: string; cancel?: string; onSave: () => Promise<unknown>; onClose: () => void; children: ReactNode
 }) {
   const { busy, error, run } = useAction()
   return (
@@ -295,7 +295,7 @@ export function FormModal({ title, submit = 'Speichern', cancel = 'Abbrechen', o
         {error && <div ref={(el: HTMLDivElement | null) => { el?.scrollIntoView({ block: 'center' }) }}><ErrorBox text={error} /></div>}
         <div className="flex gap-3">
           <Button variant="ghost" onClick={onClose} disabled={busy}>{cancel}</Button>
-          <Button type="submit" busy={busy} className="flex-1">{submit}</Button>
+          <Button type="submit" variant={danger ? 'danger' : 'primary'} busy={busy} className="flex-1">{submit}</Button>
         </div>
       </form>
     </Modal>

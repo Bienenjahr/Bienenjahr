@@ -1,4 +1,5 @@
-import { LuKeyRound, LuLogOut } from 'react-icons/lu'
+import { useState } from 'react'
+import { LuKeyRound, LuLogOut, LuTrash2 } from 'react-icons/lu'
 import { useMe } from '../lib/auth'
 import { q } from '../lib/data'
 import { navigate } from '../lib/router'
@@ -10,11 +11,13 @@ import { Button, Card, Check, useAction } from '../components/ui'
 import { Page } from '../components/Layout'
 import { LegalLinks } from './Legal'
 import { ShareSettings } from './Shares'
+import { DeleteAccount } from './DeleteAccount'
 import { PushCard } from './Notifications'
 
 export function Settings() {
   const { me, role, club, clubs } = useMe()
   const { busy, leave } = useLeave()
+  const [deleting, setDeleting] = useState(false)
   return (
     <Page title="Einstellungen" back={{ to: '/profil', label: 'Profil' }}>
       <h2 className="text-2xl font-extrabold">Benachrichtigungen</h2>
@@ -32,6 +35,12 @@ export function Settings() {
           <Button variant="soft" busy={busy} onClick={leave}><LuLogOut className="size-5" /> Abmelden</Button>
         </div>
       </Card>
+      <Card>
+        <h3 className="text-lg font-extrabold">Konto löschen</h3>
+        <p className="mb-3 text-ink-soft">Löscht dein Konto mit all deinen Völkern, Stockkarten und Fotos. Das lässt sich nicht rückgängig machen.</p>
+        <Button variant="ghost" className="-ml-2 px-2! text-alarm!" onClick={() => setDeleting(true)}><LuTrash2 className="size-5" /> Mein Konto löschen</Button>
+      </Card>
+      {deleting && <DeleteAccount onClose={() => setDeleting(false)} />}
       <LegalLinks className="text-ink-soft" />
     </Page>
   )
