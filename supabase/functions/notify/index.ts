@@ -100,6 +100,20 @@ serve(async ({ type, id, kind }, caller) => {
         : { title: 'Glossar: Bitte überarbeiten', body: short(`„${d.title}“ wurde noch nicht freigegeben. ${d.review_note ?? ''}`), path: `/hilfe/entwurf/${id}` }, null)
     return { sent: to.length }
   }
+  if (type === 'ad_report') {
+    if (typeof id !== 'string') throw new Fail('BAD_REQUEST')
+    const first = check(await db.from('ad_reports').update({ notified_at: new Date().toISOString() }).eq('ad_id', id).eq('reporter_id', caller.id).is('notified_at', null).select('reason'))!
+    if (!first.length) return { sent: 0 }
+    const ad = check(await db.from('ads').select('title, owner_id, scope').eq('id', id).single())!
+    const club = check(await db.from('user_roles').select('club_id').eq('user_id', ad.owner_id).single())!.club_id
+    // Zuständig sind die Admins im Verein der anbietenden Person. Betrifft es den einzigen Admin selbst, geht es an die Global Admins.
+    const others = (list: string[]) => list.filter((x) => x !== caller.id && x !== ad.owner_id)
+    let to = others(await admins(club))
+    if (!to.length) to = others(await admins(null))
+    if (!to.length) return { sent: 0 }
+    await deliver(to, { title: 'Anzeige gemeldet', body: short(`${ad.title}: ${first[0].reason}`), path: `/hilfe/anzeige/${id}` }, ad.scope === 'club' ? club : null)
+    return { sent: to.length }
+  }
   const table = TABLES[type]
   if (!table || typeof id !== 'string') throw new Fail('BAD_REQUEST')
   const row = check(await db.from(table).select('*').eq('id', id).maybeSingle()) as Record<string, any> | null

@@ -10,18 +10,21 @@ import { QUESTION_CATEGORIES, SUGGESTION_STATUS } from '../lib/types'
 import type { Answer, Question, Suggestion } from '../lib/types'
 import { AdminTag, Badge, Button, Card, confirmAction, cx, Empty, FormModal, Loaded, SearchField, Select, Tabs, TextArea, TextField, toast, useAction, useForm } from '../components/ui'
 import { Page } from '../components/Layout'
+import { Ads } from './Ads'
 import { Glossary } from './Glossary'
+import { Recommend } from './Recommend'
 
-type Tab = 'fragen' | 'glossar' | 'ideen'
+type Tab = 'fragen' | 'glossar' | 'anzeigen' | 'ideen' | 'empfehlen'
 let lastTab: Tab = 'fragen'
 
-export function Help({ start }: { start?: Tab }) {
+/** Bereich „Info“. Die Adressen beginnen weiter mit /hilfe, damit ältere Mitteilungen ihr Ziel finden. */
+export function Info({ start }: { start?: Tab }) {
   if (start) lastTab = start
   const [tab, setTab] = useState<Tab>(lastTab)
   return (
-    <Page title="Hilfe">
-      <Tabs label="Bereich" tabs={{ fragen: 'Fragen', glossar: 'Glossar', ideen: 'App verbessern' }} value={tab} onChange={(t) => { lastTab = t; setTab(t); if (start) navigate('/hilfe', true) }} />
-      {tab === 'fragen' ? <Questions /> : tab === 'glossar' ? <Glossary /> : <Suggestions />}
+    <Page title="Info">
+      <Tabs label="Bereich" tabs={{ fragen: 'Fragen', glossar: 'Glossar', anzeigen: 'Kleinanzeigen', ideen: 'App verbessern', empfehlen: 'App empfehlen' }} value={tab} onChange={(t) => { lastTab = t; setTab(t); if (start) navigate('/hilfe', true) }} />
+      {tab === 'fragen' ? <Questions /> : tab === 'glossar' ? <Glossary /> : tab === 'anzeigen' ? <Ads /> : tab === 'empfehlen' ? <Recommend /> : <Suggestions />}
     </Page>
   )
 }
@@ -134,7 +137,7 @@ export function QuestionDetail({ id }: { id: string }) {
     if (await run(() => q(supabase.from('questions').delete().eq('id', id)))) { toast('Frage gelöscht'); navigate('/hilfe', true) }
   }
   return (
-    <Page title={state.data?.question.title ?? 'Frage'} back={{ to: '/hilfe', label: 'Hilfe' }}>
+    <Page title={state.data?.question.title ?? 'Frage'} back={{ to: '/hilfe', label: 'Info' }}>
       <Loaded state={state} text="Frage wird geladen …">
         {({ question, answers, nameOf, tagOf }) => {
           const mine = question.author_id === me.id

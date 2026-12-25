@@ -15,7 +15,7 @@ import { Page } from '../components/Layout'
 const useReviewer = () => isAdminRole(useAuth().role)
 const Status = ({ draft: d }: { draft: Draft }) => (d.status === 'pending' ? <Badge tone="grey">Wartet auf Freigabe</Badge> : <Badge tone="red">Bitte überarbeiten</Badge>)
 
-/** Reiter „Glossar“ in der Hilfe */
+/** Reiter „Glossar“ im Bereich Info */
 export function Glossary() {
   const { me, role } = useMe()
   const reviewer = useReviewer()

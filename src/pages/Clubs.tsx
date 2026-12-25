@@ -31,7 +31,7 @@ export function Clubs() {
   const saved = async () => { await refresh(); state.reload() }
   return (
     <>
-      <p className="text-ink-soft">Jeder Verein hat eigene Admins, Mitglieder, Termine, Nachrichten, Bestellungen, Kontakte, Links und Schwarmmeldungen. Die Hilfe nutzen alle gemeinsam.</p>
+      <p className="text-ink-soft">Jeder Verein hat eigene Admins, Mitglieder, Termine, Nachrichten, Bestellungen, Kontakte, Links und Schwarmmeldungen. Fragen, Glossar und Kleinanzeigen für die ganze App nutzen alle gemeinsam.</p>
       <Button full onClick={() => setDialog({ kind: 'new' })}><LuPlus className="size-5" /> Verein anlegen</Button>
       <Loaded state={state}>
         {(roles) => {

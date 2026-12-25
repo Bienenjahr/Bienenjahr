@@ -64,7 +64,7 @@ async function shrink(file: File, max: number): Promise<Blob> {
   )
 }
 
-export type Bucket = 'avatars' | 'hive-photos' | 'contact-photos' | 'glossary'
+export type Bucket = 'avatars' | 'hive-photos' | 'contact-photos' | 'glossary' | 'ads'
 
 export async function uploadImage(bucket: Bucket, userId: string, file: File, max = 1600) {
   const path = `${userId}/${crypto.randomUUID()}.jpg`
@@ -108,7 +108,7 @@ export function useImageUrl(bucket: Bucket, path: string | null) {
   return url
 }
 
-/** Namen für den Hilfebereich; gelöschte Mitglieder erscheinen anonym */
+/** Namen für den Bereich Info; gelöschte Mitglieder erscheinen anonym */
 export async function authorNames(ids: (string | null)[]) {
   const unique = [...new Set(ids.filter(Boolean))]
   const rows = unique.length ? await q<{ id: string; full_name: string }[]>(supabase.rpc('author_names', { _ids: unique })) : []

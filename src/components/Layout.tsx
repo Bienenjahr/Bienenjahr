@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { LuArrowLeft, LuBell, LuBoxes, LuCalendarDays, LuCircleHelp, LuHouse, LuInfinity, LuShieldCheck, LuUsers } from 'react-icons/lu'
+import { LuArrowLeft, LuBell, LuBoxes, LuCalendarDays, LuHouse, LuInfinity, LuInfo, LuShieldCheck, LuUsers } from 'react-icons/lu'
 import { TIERS } from '../lib/types'
 import { useMe } from '../lib/auth'
 import { AdminBar } from './AdminMode'
@@ -63,7 +63,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: '/voelker', label: 'Völker', icon: LuBoxes, show: true },
     { to: '/verein', label: 'Verein', icon: LuCalendarDays, show: isClub },
     { to: '/test', label: TIERS ? 'Stufen' : 'Zugang', icon: TIERS ? LuInfinity : LuUsers, show: !isClub && role !== 'global_admin' },
-    { to: '/hilfe', label: 'Hilfe', icon: LuCircleHelp, show: true },
+    { to: '/hilfe', label: 'Info', icon: LuInfo, show: true },
     { to: '/verwaltung', label: 'Verwaltung', icon: LuShieldCheck, show: isAdmin },
   ].filter((i) => i.show)
   return (

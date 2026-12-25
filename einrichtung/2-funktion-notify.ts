@@ -229,6 +229,19 @@ serve(async ({ type, id, kind }, caller) => {
     await deliver(to2, asks ? { title: "Glossar: Beitrag prüfen", body: `${await nameOf(d.author_id)}: ${short(d.title)}`, path: `/hilfe/entwurf/${id}` } : d.status === "approved" ? { title: "Dein Glossarbeitrag ist freigegeben", body: `„${d.title}“ steht jetzt im Glossar.`, path: `/hilfe/glossar/${d.entry_id}` } : { title: "Glossar: Bitte überarbeiten", body: short(`„${d.title}“ wurde noch nicht freigegeben. ${d.review_note ?? ""}`), path: `/hilfe/entwurf/${id}` }, null);
     return { sent: to2.length };
   }
+  if (type === "ad_report") {
+    if (typeof id !== "string") throw new Fail("BAD_REQUEST");
+    const first = check(await db.from("ad_reports").update({ notified_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("ad_id", id).eq("reporter_id", caller.id).is("notified_at", null).select("reason"));
+    if (!first.length) return { sent: 0 };
+    const ad = check(await db.from("ads").select("title, owner_id, scope").eq("id", id).single());
+    const club = check(await db.from("user_roles").select("club_id").eq("user_id", ad.owner_id).single()).club_id;
+    const others = (list) => list.filter((x) => x !== caller.id && x !== ad.owner_id);
+    let to2 = others(await admins(club));
+    if (!to2.length) to2 = others(await admins(null));
+    if (!to2.length) return { sent: 0 };
+    await deliver(to2, { title: "Anzeige gemeldet", body: short(`${ad.title}: ${first[0].reason}`), path: `/hilfe/anzeige/${id}` }, ad.scope === "club" ? club : null);
+    return { sent: to2.length };
+  }
   const table = TABLES[type];
   if (!table || typeof id !== "string") throw new Fail("BAD_REQUEST");
   const row = check(await db.from(table).select("*").eq("id", id).maybeSingle());

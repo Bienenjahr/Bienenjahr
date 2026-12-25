@@ -25,10 +25,11 @@ import { LegalView } from './pages/Legal'
 import type { LegalKey } from './lib/legal'
 import { QuickEntry } from './pages/QuickEntry'
 import { Reminders } from './pages/Reminders'
+import { AdDetail } from './pages/Ads'
 import { Pay } from './pages/Pay'
 import { Statistics } from './pages/Statistics'
 import { GlossaryDraft, GlossaryEntry } from './pages/Glossary'
-import { Help, QuestionDetail } from './pages/Help'
+import { Info, QuestionDetail } from './pages/Help'
 
 export function App() {
   if (!isConfigured) {
@@ -86,9 +87,11 @@ function Routes() {
     if (section === 'voelker' && id === 'bestandsbuch') return <RecordBook />
     if (section === 'voelker' && id === 'honig') return <Honey />
     if (section === 'voelker') return id ? <ColonyDetail key={id} id={id} /> : <Colonies />
-    if (section === 'hilfe' && id === 'glossar') return sub ? <GlossaryEntry key={sub} id={sub} /> : <Help start="glossar" />
+    if (section === 'hilfe' && id === 'glossar') return sub ? <GlossaryEntry key={sub} id={sub} /> : <Info key="glossar" start="glossar" />
+    if (section === 'hilfe' && (id === 'anzeigen' || id === 'empfehlen')) return <Info key={id} start={id} />
+    if (section === 'hilfe' && id === 'anzeige' && sub) return <AdDetail key={sub} id={sub} />
     if (section === 'hilfe' && id === 'entwurf' && sub) return <GlossaryDraft key={sub} id={sub} />
-    if (section === 'hilfe') return id === 'frage' && sub ? <QuestionDetail key={sub} id={sub} /> : <Help />
+    if (section === 'hilfe') return id === 'frage' && sub ? <QuestionDetail key={sub} id={sub} /> : <Info />
     if (section === 'verein' && club) return id === 'bestellung' && sub ? <OrderDetail key={sub} id={sub} /> : <Club key={`${club.id}/${id}`} start={id === 'links' || id === 'schwarm' || id === 'nachrichten' ? id : undefined} />
     if (section === 'nachricht' && id) return <NewsDetail key={id} id={id} />
     if (section === 'verwaltung' && isAdminRole(role) && !adminMode) return <AdminModeOff />

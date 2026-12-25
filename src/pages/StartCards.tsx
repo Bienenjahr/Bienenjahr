@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { LuBookOpenCheck, LuChevronRight, LuLink, LuScale, LuShoppingBasket, LuTriangleAlert, LuUserPlus } from 'react-icons/lu'
+import { LuBookOpenCheck, LuChevronRight, LuFlag, LuLink, LuScale, LuShoppingBasket, LuTriangleAlert, LuUserPlus } from 'react-icons/lu'
+import { openReports } from '../lib/ads'
 import { useMe } from '../lib/auth'
 import { CHECK_DAYS, hints, loadTreated } from '../lib/attention'
 import { clubTab } from '../lib/clubTab'
@@ -90,12 +91,13 @@ export function AdminTasks() {
   const { me, role, club, clubAdmin, setAdminMode } = useMe()
   const isGlobal = role === 'global_admin'
   const state = useLoad(async () => {
-    const [requests, drafts, roles, links, orders, health, legal] = await Promise.all([
+    const [requests, drafts, roles, links, orders, reports, health, legal] = await Promise.all([
       q<{ club_id: string | null; user_id: string }[]>(supabase.from('access_requests').select('user_id, club_id').limit(200)),
       openDrafts(),
       isGlobal ? q<Role[]>(supabase.from('user_roles').select('user_id, role, club_id').limit(1000)) : [],
       clubAdmin ? q<unknown[]>(supabase.from('club_links').select('id').eq('club_id', club!.id).eq('status', 'pending').limit(100)) : [],
       clubAdmin ? q<{ id: string; title: string }[]>(supabase.from('feed_orders').select('id, title').eq('club_id', club!.id).eq('status', 'open').lt('deadline', new Date().toISOString()).limit(20)) : [],
+      openReports().catch(() => []),
       isGlobal ? loadSystemState().then((s) => s.problems) : [],
       isGlobal ? q<{ body: string }[]>(supabase.from('legal_pages').select('body')) : [],
     ])
@@ -105,14 +107,14 @@ export function AdminTasks() {
     return {
       requests: requests.filter((r) => r.user_id !== me.id && !elsewhere(r.club_id)).length,
       drafts: drafts.filter((d) => d.status === 'pending' && (d.author_id === me.id || !(isGlobal && clubOf(d.author_id) && roles.some((r) => r.role === 'admin' && r.club_id === clubOf(d.author_id))))).length,
-      links: links.length, orders, health, legalOpen: legal.some((l) => !l.body.trim() || openBlanks(l.body).length > 0),
+      reports: reports.filter((a) => a.owner_id !== me.id && !elsewhere(clubOf(a.owner_id))), links: links.length, orders, health, legalOpen: legal.some((l) => !l.body.trim() || openBlanks(l.body).length > 0),
     }
   }, [me.id, role, club?.id])
   const { reload } = state
   useEffect(() => { window.addEventListener(REFRESH, reload); return () => window.removeEventListener(REFRESH, reload) }, [reload])
   if (!state.data) return null
-  const { requests, drafts, links, orders, health, legalOpen } = state.data
-  if (!requests && !drafts && !links && !orders.length && !health.length && !legalOpen) return null
+  const { requests, drafts, reports, links, orders, health, legalOpen } = state.data
+  if (!requests && !drafts && !reports.length && !links && !orders.length && !health.length && !legalOpen) return null
   const manage = () => setAdminMode(true) // die Verwaltung öffnet sich nur im Admin-Modus
   return (
     <section className="grid gap-3">
@@ -121,6 +123,7 @@ export function AdminTasks() {
         {health.length > 0 && <SummaryRow to="/verwaltung/zustand" onOpen={manage} icon={<LuTriangleAlert className="size-6 text-alarm" />} title="Bitte die App prüfen" text={health.join(' ')} />}
         {requests > 0 && <SummaryRow to="/verwaltung" onOpen={manage} icon={<LuUserPlus className="size-6" />} title={count(requests, 'Eine Zugangsanfrage', 'Zugangsanfragen')} text="Freischalten oder ablehnen" />}
         {drafts > 0 && <SummaryRow to="/hilfe/glossar" icon={<LuBookOpenCheck className="size-6" />} title={count(drafts, 'Ein Glossarbeitrag', 'Glossarbeiträge')} text="Prüfen und freigeben" />}
+        {reports.map((a) => <SummaryRow key={a.id} to={`/hilfe/anzeige/${a.id}`} icon={<LuFlag className="size-6 text-alarm" />} title={a.title} text="Diese Anzeige wurde gemeldet" />)}
         {links > 0 && <SummaryRow to="/verein/links" icon={<LuLink className="size-6" />} title={count(links, 'Ein Linkvorschlag', 'Linkvorschläge')} text="Prüfen und freigeben" />}
         {orders.map((o) => <SummaryRow key={o.id} to={`/verein/bestellung/${o.id}`} onOpen={() => { clubTab.current = 'bestellungen' }} icon={<LuShoppingBasket className="size-6" />} title={o.title} text="Die Bestellfrist ist abgelaufen. Mengen ansehen und schließen" />)}
         {legalOpen && <SummaryRow to="/verwaltung/rechtliches" onOpen={manage} icon={<LuScale className="size-6" />} title="Rechtliche Angaben fehlen" text="Impressum und Datenschutz vor dem Start ausfüllen" />}
