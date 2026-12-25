@@ -47,7 +47,7 @@ Technik: Beim Aufruf der App fallen Verbindungsdaten wie die IP-Adresse an.
 Wir brauchen diese Daten, um dir die App und die Angebote des Vereins bereitzustellen (Art. 6 Abs. 1 Buchst. b DSGVO). Benachrichtigungen bekommst du nur, wenn du sie einschaltest (Art. 6 Abs. 1 Buchst. a DSGVO). Du kannst sie jederzeit in den Einstellungen abschalten. [Grundlagen rechtlich prüfen]
 
 # Wer deine Daten sieht
-Standorte, Bestand, Einkaufsliste und Honiglager siehst in der App nur du. Völker und Stockkarten können neben dir auch die Admins deines Vereins und die Global Admins ansehen, aber nicht ändern.
+Standorte, Bestand, Einkaufsliste und Honiglager siehst in der App nur du. Völker und Stockkarten können neben dir nur die Global Admins ansehen, aber nicht ändern. Die Admins deines Vereins sehen nur, wie viele Völker und Ableger du hast.
 Name, Kontaktdaten, Zusagen und Bestellmengen sehen die Admins deines Vereins.
 Verbindest du dein Konto mit einer anderen Person, kann sie deine Völker sehen und die Stockkarten mit ausfüllen, bis einer von euch die Verbindung beendet. Deine Standorte sieht sie nur, wenn du das eigens freigibst. Sie sieht dabei deinen Namen und deine E-Mail-Adresse.
 Schwarmmeldungen samt Ansprechperson und Telefonnummer sehen alle Mitglieder deines Vereins.

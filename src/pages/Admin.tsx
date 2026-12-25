@@ -223,13 +223,14 @@ export function MemberDetail({ id }: { id: string }) {
   const { me, isGlobal, clubs } = useMe()
   const { busy, run } = useAction()
   const state = useLoad(async () => {
-    const [profile, role, colonies] = await Promise.all([
+    const [profile, role, count, colonies] = await Promise.all([
       q<Profile>(supabase.from('profiles').select('*').eq('id', id).single()),
       q<{ role: Role; club_id: string | null }>(supabase.from('user_roles').select('role, club_id').eq('user_id', id).single()),
-      q<Colony[]>(supabase.from('colony_overview').select('*').eq('owner_id', id).order('name')),
+      q<{ total: number; splits: number }>(supabase.rpc('colony_count', { _user: id })).catch(() => null),
+      isGlobal ? q<Colony[]>(supabase.from('colony_overview').select('*').eq('owner_id', id).order('name')) : null, // Vereins-Admins sehen nur die Anzahl
     ])
-    return { member: { ...profile, role: role.role, club_id: role.club_id }, colonies }
-  }, [id])
+    return { member: { ...profile, role: role.role, club_id: role.club_id }, count, colonies }
+  }, [id, isGlobal])
   const toggleBlock = async (m: Member) => {
     const block = m.status === 'active'
     if (block && !(await confirmAction('Mitglied sperren?', `${m.full_name || m.email} verliert sofort den Zugriff. Die Daten bleiben erhalten.`, 'Sperren'))) return
@@ -242,7 +243,7 @@ export function MemberDetail({ id }: { id: string }) {
   return (
     <Page title={state.data?.member.full_name || 'Mitglied'} back={{ to: '/verwaltung', label: 'Verwaltung' }}>
       <Loaded state={state} text="Mitglied wird geladen …">
-        {({ member: m, colonies }) => (
+        {({ member: m, count, colonies }) => (
           <>
             <Card className="grid gap-4 sm:grid-cols-2">
               <div className="flex items-start gap-4">
@@ -255,6 +256,7 @@ export function MemberDetail({ id }: { id: string }) {
                   <p>Mitgliedsnummer: {m.membership_number ?? 'keine'}</p>
                   <p>Veterinäramt-Nr.: {m.vet_office_number ?? 'keine'}</p>
                   <p>Dabei seit {fmtDate(m.created_at)}</p>
+                  {count && <p className="mt-1 font-bold">{count.total === 1 ? '1 Volk' : `${count.total} Völker`}, davon {count.splits} Ableger</p>}
                 </div>
               </div>
               <div className="grid content-start gap-3">
@@ -267,9 +269,9 @@ export function MemberDetail({ id }: { id: string }) {
                 )}
               </div>
             </Card>
-            <h2 className="text-2xl font-extrabold">Völker ({colonies.length})</h2>
-            {colonies.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-3">{sortColonies(colonies).map((c) => <ColonyCard key={c.id} colony={c} />)}</div>
-              : <p className="text-ink-soft">Dieses Mitglied hat noch keine Völker angelegt.</p>}
+            {colonies && <h2 className="text-2xl font-extrabold">Völker</h2>}
+            {colonies && (colonies.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-3">{sortColonies(colonies).map((c) => <ColonyCard key={c.id} colony={c} />)}</div>
+              : <p className="text-ink-soft">Dieses Mitglied hat noch keine Völker angelegt.</p>)}
           </>
         )}
       </Loaded>

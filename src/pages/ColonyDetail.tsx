@@ -30,7 +30,7 @@ import { Queen, Varroa } from './HiveHealth'
 import { RemindField, ReminderForm, remindOp } from './Reminders'
 
 export function ColonyDetail({ id }: { id: string }) {
-  const { me, canAdmin, isAdmin } = useMe()
+  const { me, role, isGlobal } = useMe()
   const state = useLoad(async () => {
     const [mine, apiaries] = await Promise.all([loadColonies(me.id), loadApiaries(me.id)])
     const found = mine.find((c) => c.id === id)
@@ -40,12 +40,12 @@ export function ColonyDetail({ id }: { id: string }) {
       const theirs = family.find((c) => c.id === id)
       if (theirs) return { colony: theirs, family, apiaries: share.show_sites ? await loadSitesOf(share.user_id!) : [] as Apiary[], share }
     }
-    // Volk eines anderen Mitglieds (nur für Admins lesbar)
-    if (canAdmin && !isAdmin) throw new UserError('Dieses Volk gehört nicht dir. Schalte im Profilmenü den Admin-Modus ein, um es anzusehen.')
+    // Volk eines anderen Mitglieds (nur für Global Admins lesbar)
+    if (role === 'global_admin' && !isGlobal) throw new UserError('Dieses Volk gehört nicht dir. Schalte im Profilmenü den Admin-Modus ein, um es anzusehen.')
     const colony = await q<Colony>(supabase.from('colony_overview').select('*').eq('id', id).single())
     const family = await q<Colony[]>(supabase.from('colony_overview').select('*').eq('owner_id', colony.owner_id).order('name'))
     return { colony, family, apiaries: [] as Apiary[], share: null } // Standorte sind privat
-  }, [id, me.id, canAdmin, isAdmin])
+  }, [id, me.id, role, isGlobal])
   useOnSynced(state.reload)
   const [dialog, setDialog] = useState<'edit' | 'archive' | 'merge' | 'pdf' | 'remind' | null>(null)
   const [tab, setTab] = useState<'durchsicht' | 'varroa' | 'koenigin' | 'ernte'>('durchsicht')
@@ -55,7 +55,7 @@ export function ColonyDetail({ id }: { id: string }) {
   const colony = state.data?.colony
   const own = colony?.owner_id === me.id
   const share = state.data?.share ?? null
-  const editable = own // Grunddaten; die Stockkarte dürfen auch Mitarbeitende ausfüllen, Admins nur lesen
+  const editable = own // Grunddaten; die Stockkarte dürfen auch Mitarbeitende ausfüllen, Global Admins nur lesen
   const shares = useShares()
   const access: HiveAccess = {
     add: editable || share !== null,

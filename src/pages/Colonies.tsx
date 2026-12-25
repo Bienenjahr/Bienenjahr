@@ -92,7 +92,7 @@ export function Colonies() {
   const [search, setSearch] = useState('')
   const [pdf, setPdf] = useState<Colony[] | null>(null)
   const [form, setForm] = useState<'colony' | 'split' | null>(null)
-  // Admins dürfen alle Völker lesen, hier sollen aber nur die eigenen stehen.
+  // Global Admins dürfen alle Völker lesen, hier sollen aber nur die eigenen stehen.
   const shares = useShares()
   const helping = shares.data?.filter((s) => s.direction === 'in' && s.accepted) ?? []
   const [picked, setPicked] = useState(viewing.current)
