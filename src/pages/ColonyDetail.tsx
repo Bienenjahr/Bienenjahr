@@ -30,7 +30,7 @@ import { Queen, Varroa } from './HiveHealth'
 import { RemindField, ReminderForm, remindOp } from './Reminders'
 
 export function ColonyDetail({ id }: { id: string }) {
-  const { me, canAdmin, isAdmin, isGlobal } = useMe()
+  const { me, canAdmin, isAdmin } = useMe()
   const state = useLoad(async () => {
     const [mine, apiaries] = await Promise.all([loadColonies(me.id), loadApiaries(me.id)])
     const found = mine.find((c) => c.id === id)
@@ -55,7 +55,7 @@ export function ColonyDetail({ id }: { id: string }) {
   const colony = state.data?.colony
   const own = colony?.owner_id === me.id
   const share = state.data?.share ?? null
-  const editable = own || isGlobal // Grunddaten; die Stockkarte dürfen auch Mitarbeitende ausfüllen
+  const editable = own // Grunddaten; die Stockkarte dürfen auch Mitarbeitende ausfüllen, Admins nur lesen
   const shares = useShares()
   const access: HiveAccess = {
     add: editable || share !== null,
@@ -96,7 +96,7 @@ export function ColonyDetail({ id }: { id: string }) {
           return (
             <Access.Provider value={access}>
               {share && <p className="rounded-xl bg-honey-100 p-3 font-bold">Volk von {shareName(share)}. Du füllst die Stockkarte mit aus. Grunddaten wie Name, Zargen und Standort ändert nur der Besitzer.</p>}
-              {!own && !share && <p className="rounded-xl bg-honey-100 p-3 font-bold">Volk eines anderen Mitglieds. {editable ? 'Als Global Admin kannst du es bearbeiten.' : 'Du kannst es nur ansehen.'}</p>}
+              {!own && !share && <p className="rounded-xl bg-honey-100 p-3 font-bold">Volk eines anderen Mitglieds. Du kannst es nur ansehen.</p>}
               {access.add && c.status === 'active' && <Button full onClick={() => { setTab('durchsicht'); setStart(true) }}><LuPlus className="size-5" /> Durchsicht eintragen</Button>}
               <section className={cx('min-w-0 overflow-hidden rounded-2xl ring-2', colonyKind(c).tile)}>
                 <p className={cx('px-4 py-2 text-lg font-extrabold sm:px-5', colonyKind(c).band)}>{colonyKind(c).label}</p>
